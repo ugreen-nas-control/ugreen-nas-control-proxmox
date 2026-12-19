@@ -52,8 +52,11 @@ function paint(s) {
   if (!front.hidden && front.dataset.h !== key) { front.dataset.h = key; front.innerHTML = drawing; fitFront(front, n); }
   paintLeds(s);
 
-  const mon = s.monitor && s.monitor.fans ? s.monitor.fans.filter((f) => f.confirmed && (f.rpm > 0 || f.header === 3)) : [];
-  const fans = mon.length ? mon.map((f) => ({ id: 'w' + f.header, name: 'Gehäuselüfter ' + f.header, rpm: f.rpm, pct: f.duty_pct, auto: f.auto }))
+  // Names and selection as on the Sensors page: the headers of the IT8613E are the CPU fan and the case fans 1 and 2; a fan that does not turn
+  // is shown only while this service drives it.
+  const FAN_NAMES = { 2: 'CPU-Lüfter', 3: 'Gehäuselüfter 1', 4: 'Gehäuselüfter 2' };
+  const mon = s.monitor && s.monitor.fans ? s.monitor.fans.filter((f) => f.confirmed && !f.note && (f.rpm > 0 || (s.control && s.control.active && s.control.header === f.header))) : [];
+  const fans = mon.length ? mon.map((f) => ({ id: 'w' + f.header, name: FAN_NAMES[f.header] || 'Lüfter ' + f.header, rpm: f.rpm, pct: f.duty_pct, auto: f.auto }))
     : (s.fans || []).map((f) => ({ id: 'w' + f.name, name: f.name, rpm: f.rpm, pct: f.pwm == null ? null : Math.round(f.pwm * 100 / 255), auto: null }));
   const box = $('[data-fans]');
   box.hidden = !fans.length;
