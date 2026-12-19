@@ -108,3 +108,20 @@ Schachtzuordnung (DXP2800, Paket 1.1.1+next.x): „Identifizieren“ lässt jewe
 
 Meldungen an Proxmox (DXP2800, PBS 4.2.15, Testkanal 1.1.1+next.30): Die erste Testnachricht scheiterte mit `sendmail: getifaddrs: Address family not supported by protocol`, weil die Unit keine Netlink-Sockets erlaubte; mit `AF_NETLINK` nimmt `sendmail` sie an, `proxmox-mail-forward` übergibt sie dem Benachrichtigungssystem. Sie kam bei Gotify an, nachdem im Matcher (`type` = `system-mail`) das Ziel angehakt war. Der Standard-Matcher schickte sie zusätzlich an „mail-to-root“; diese Mail blieb in der Warteschlange hängen (Ionos sperrt die IP). Die echten Ereignisse (Lüfter steht, Notfall-Grenze) sind nicht ausgelöst worden.
 
+## DXP2800 mit Proxmox Backup Server 4.2.15 und Proxmox VE 9.3.1 (1.3.0, Testkanal 1.3.0+next.67 bis 1.3.0+next.78)
+
+Gleiches Gerät, BIOS `EM_DXP2800_V1.0.26`, Kernel `7.0.14` (pve).
+
+| Punkt | Ergebnis |
+|---|---|
+| `-diag` auf PBS und PVE | Super-I/O `0x2e`/`0x8613` (IT8613E), LED-Controller `0xc5b2` mit Treffer, Lüfterwerte (Header 3 dreht, Header 2 und 4 ohne Lüfter, Header 5 ohne PWM-Ausgang); keine Hinweise in „Checks“; `it87` und `it87_wdt` nicht geladen |
+| Watchdog | gelesen, aus (`0x71=00 0x72=00 0x73=00 0x74=00`); nichts geschrieben |
+| Einschalten nach Stromausfall | gelesen, `off` (`F2=00 F4=60`) wie nach dem BIOS-Reset; Setzen nicht ausprobiert |
+| Frontblende | Power-Taste ist eine ACPI-Taste (`/proc/bus/input/devices`: `PNP0C0C/button/input0`); das Register `0xFD6A0980` blieb bei einem Druck `0x44000100` (das System hatte den Tastendruck mit `systemd-inhibit` zurückgehalten); die Seite zeigt sie seit PR 108 als „ACPI-Taste, nicht über die Register lesbar“; Reset-Taste lesbar (`0x44000102`), nicht gedrückt |
+| Signal der Power-LED beim Herunterfahren | „Testen“ lässt die LED orange blinken, ebenso ein `reboot`; im Protokoll `shutting down: the power LED signals it`. Beim Einschalten nach längerer Pause blinkt nichts, bis der Dienst läuft (der Controller beginnt mit seinem Standard); das ist kein Fehler des Dienstes |
+| Seiten Sicherheit, Laufwerksstatus, Frontblende (PBS) | wie gebaut: NVMe-Abzug 37 − 15 = 22 °C, Laufwerke ausschließen listet `sda` und `nvme0n1`, Schacht 1 `ata1` |
+| PVE 9.3.1: Paket und Dienst | `apt install` und Dienst laufen, Anmeldung über PVE, Zertifikat des Knotens |
+| PVE 9.3.1: Oberfläche | Knopf „UGREEN NAS Control“ mit Logo links von „Dokumentation“ öffnet die Seite im Fenster; kleine Kachel auf „Rechenzentrum → Zusammenfassung“. Die erste Fassung scheiterte, weil der erste Knopf der Kopfzeile („UI neu laden“) keine Breite hat (PR 114, 115) und der Browser das Logo von Port 8444 nicht lud (PR 118) |
+
+Nicht getestet: LED-Zustände mit einem ZFS-Pool oder einem Backup-Auftrag, Lüfter-Totband und Ruhezeit, Einschalten nach Stromausfall setzen, die Reset-Taste, Lüfterregelung mit dem NVMe-Abzug und ausgeschlossenen Laufwerken, PVE-Aufträge (`vzdump`).
+

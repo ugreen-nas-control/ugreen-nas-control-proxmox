@@ -3,7 +3,7 @@
 The page is a service of its own. `ugreen-nas-proxmox -gui-install` makes it appear **inside** the Backup Server web interface:
 a menu entry "UGREEN NAS Control" in the navigation tree and a button with the logo and the name in the header at the top right, next to the other buttons and in their style and size, that opens the page in a window. The entry shows the page in a frame. If the header cannot take a button, a small button at the bottom left is the way in.
 
-Status: **not yet confirmed on a Backup Server.** The interface has no plug-in mechanism, so the entry is a patch of its script and may need
+Status: **confirmed on a Backup Server** (4.2.15) in the header and the navigation tree (screenshots of a DXP2800; the dashboard tile has not been seen). The interface has no plug-in mechanism, so the entry is a patch of its script and may need
 adjustments to the real interface. Reports of what you see (and of the browser console) belong in a model report.
 
 ## What `-gui-install` does
@@ -50,4 +50,8 @@ This restores the script, removes the apt hook and puts the service back on `127
 
 ## Proxmox VE
 
-Not built yet. Node menu and panels of the VE interface are structured differently; `-auth pve` is the login for it.
+`ugreen-nas-proxmox -gui-install` also works on Proxmox VE. It appends a block to `/usr/share/pve-manager/js/pvemanagerlib.js` (original kept, apt hook as above) that puts a button "UGREEN NAS Control" with the logo into the header, in the style of the button next to it, and opens the page in a window. If the header takes no button within 20 seconds after the login, the small button at the bottom left stays as the way in. On the summary of the data centre (`pveDcSummary`, a column layout whose parts are half as wide as the page) it adds a tile "UGREEN NAS Control", a frame on `widget.html` like the tile on the Backup Server dashboard. There is no entry in the resource tree (it lists nodes, guests and storage and has not been looked at) and no tile on the summary of a node.
+
+The VE package already starts the service with HTTPS (certificate of the node, `/etc/pve/local/pve-ssl.pem`) and the login `-auth pve`, so `-gui-install` writes the same arguments again. `-gui-remove` takes the block out and puts the package default back (not localhost). Removing the package does it too.
+
+Status: **confirmed on Proxmox VE 9.3.1** (DXP2800): the button sits next to "Dokumentation" and opens the page in a window. The header of VE is one container whose first button, "UI neu laden", counts as drawn and visible but has no width, so the block takes the first button that is drawn, visible and has a width as its reference. The block writes what it found to the browser console (`ugreen-nas-control-proxmox: …`). Reports of what you see belong in a model report, with that console output.

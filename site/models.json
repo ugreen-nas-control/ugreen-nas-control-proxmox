@@ -10,13 +10,13 @@
   "models": [
     {
       "name": "DXP2800",
-      "tested_on": "Proxmox Backup Server 4.2",
+      "tested_on": "Proxmox Backup Server 4.2, Proxmox VE 9.3",
       "status": {
         "read": {
           "state": "verified",
           "note": {
-            "de": "PBS 4.2",
-            "en": "PBS 4.2"
+            "de": "PBS 4.2, PVE 9.3",
+            "en": "PBS 4.2, PVE 9.3"
           }
         },
         "fan_test": {
@@ -29,8 +29,8 @@
         "web": {
           "state": "verified",
           "note": {
-            "de": "PBS 4.2",
-            "en": "PBS 4.2"
+            "de": "PBS 4.2, PVE 9.3",
+            "en": "PBS 4.2, PVE 9.3"
           }
         },
         "fan_controller": {

@@ -15,6 +15,43 @@ func file(t *testing.T, content string) string {
 	return p
 }
 
+func TestBothBlocksAreMarked(t *testing.T) {
+	for _, p := range []string{"pbs", "pve"} {
+		tg, ok := TargetFor(p)
+		if !ok || !strings.Contains(tg.JS, Begin) || !strings.Contains(tg.JS, End) || tg.Script == "" {
+			t.Errorf("%s: %+v", p, tg)
+		}
+	}
+	if _, ok := TargetFor("other"); ok {
+		t.Error("an unknown product has no web interface")
+	}
+	if !strings.Contains(PVEJS(), "b.rendered && b.isVisible() && b.getWidth() > 0") || !strings.Contains(PVEJS(), "hb.rendered && hb.isVisible()") {
+		t.Error("the VE block must use only buttons that are drawn, and keep a header button only once it is drawn (seen on VE 9.3.1: a button in a part that is not drawn)")
+	}
+	if i := strings.Index(PVEJS(), "addCornerButton();\n            log("); i < 0 {
+		t.Error("the corner button must be added outside the try of the header button, so that a failure there cannot hide it")
+	}
+	if !strings.Contains(PVEJS(), "pveDcSummary") || !strings.Contains(PVEJS(), "widget.html") {
+		t.Error("the VE block puts the tile on the summary of the data centre")
+	}
+	if strings.Contains(PVEJS(), "pbsDashboard") || strings.Contains(PVEJS(), "navigationtree") {
+		t.Error("the PVE block must not rely on the Backup Server's components")
+	}
+}
+
+func TestPVELogoIsInlined(t *testing.T) {
+	js := PVEJS()
+	if strings.Contains(js, logoMark) || !strings.Contains(js, "data:image/svg+xml;base64,") {
+		t.Error("the logo must be part of the VE block as a data URL, VE does not load images from port 8444")
+	}
+	if strings.Contains(js, "'logo.svg'") || strings.Contains(js, "src() + 'logo.svg'") {
+		t.Error("the VE block must not load the logo from the service")
+	}
+	if tg, _ := TargetFor("pve"); tg.JS != js {
+		t.Error("the target carries the same block")
+	}
+}
+
 func TestApplyRemoveRoundTrip(t *testing.T) {
 	orig := "Ext.define('A', {});\nExt.onReady(function(){});\n"
 	p := file(t, orig)
