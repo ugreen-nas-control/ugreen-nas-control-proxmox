@@ -1414,22 +1414,22 @@ async function buildDemoPicker() {
   const series = [...new Set(c.models.map((m) => m.series))];
   const box = document.createElement('div');
   box.className = 'demo-pick';
-  box.innerHTML = `<label>Modell<select id="demo-model">${series.map((g) => `<optgroup label="${esc(g)}">${c.models.filter((m) => m.series === g).map((m) => `<option value="${esc(m.id)}">${esc(m.name)}</option>`).join('')}</optgroup>`).join('')}</select></label>
-    <label>Produkt<select id="demo-platform"><option value="pbs">Proxmox Backup Server</option><option value="pve">Proxmox VE</option></select></label>
-    <label>Zustand<select id="demo-scenario">${(c.scenarios || []).map((x) => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('')}</select></label>
+  // On the start page of the site the model and the product are chosen in its header; the demo in its frame then shows only the state.
+  const framed = window.top !== window.self;
+  const pick = framed ? '' : `<label>Modell<select id="demo-model">${series.map((g) => `<optgroup label="${esc(g)}">${c.models.filter((m) => m.series === g).map((m) => `<option value="${esc(m.id)}">${esc(m.name)}</option>`).join('')}</optgroup>`).join('')}</select></label>
+    <label>Produkt<select id="demo-platform"><option value="pbs">Proxmox Backup Server</option><option value="pve">Proxmox VE</option></select></label>`;
+  box.innerHTML = pick + `<label>Zustand<select id="demo-scenario">${(c.scenarios || []).map((x) => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('')}</select></label>
     <small>Beispieldaten aus dem Unraid-Plugin: so sähe die Seite auf diesem Modell aus. "Zustand" zeigt, was die LEDs bei ZFS, SMART und Aufträgen tun.</small>`;
   document.querySelector('.side-foot').prepend(box);
-  $('demo-model').value = c.model;
-  $('demo-platform').value = c.platform;
+  if (!framed) { $('demo-model').value = c.model; $('demo-platform').value = c.platform; }
   $('demo-scenario').value = c.scenario || '';
   const apply = async () => {
-    const r = await fetch('api/demo/model', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: $('demo-model').value, platform: $('demo-platform').value, scenario: $('demo-scenario').value }) });
+    const r = await fetch('api/demo/model', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: framed ? c.model : $('demo-model').value, platform: framed ? c.platform : $('demo-platform').value, scenario: $('demo-scenario').value }) });
     if (!r.ok) return;
     for (const k of Object.keys(built)) built[k] = '';
     poll();
   };
-  $('demo-model').onchange = apply;
-  $('demo-platform').onchange = apply;
+  if (!framed) { $('demo-model').onchange = apply; $('demo-platform').onchange = apply; }
   $('demo-scenario').onchange = apply;
 }
 
