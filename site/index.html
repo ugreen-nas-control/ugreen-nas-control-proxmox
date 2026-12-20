@@ -22,6 +22,8 @@ header.top .wrap { display:flex; align-items:center; gap:12px; min-height:60px; 
 .seg { display:inline-flex; border:1px solid var(--line); border-radius:8px; overflow:hidden; }
 .seg button { border:0; background:transparent; color:var(--text); padding:6px 12px; font:inherit; font-size:14px; cursor:pointer; }
 .seg button[aria-pressed="true"] { background:var(--accent); color:var(--accent-text); font-weight:600; }
+.modelpick { display:inline-flex; align-items:center; gap:8px; font-size:14px; color:var(--muted); }
+.modelpick select { max-width:210px; padding:6px 10px; border:1px solid var(--line); border-radius:8px; background:var(--surface); color:var(--text); font:inherit; font-size:14px; }
 .seg button:focus-visible, .btn:focus-visible, a:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
 .hero { padding:48px 0 24px; }
 .hero h1 { font-size:clamp(28px, 5vw, 44px); line-height:1.15; margin:0 0 12px; }
@@ -62,6 +64,7 @@ footer .wrap { display:flex; gap:8px 20px; flex-wrap:wrap; }
     <button type="button" data-product="pbs" aria-pressed="true">PBS</button>
     <button type="button" data-product="pve" aria-pressed="false">PVE</button>
   </div>
+  <label class="modelpick"><span id="model-label">Modell</span><select id="model-select" aria-labelledby="model-label"></select></label>
   <div class="seg" role="group" aria-label="Sprache / Language">
     <button type="button" data-lang="de" aria-pressed="true">DE</button>
     <button type="button" data-lang="en" aria-pressed="false">EN</button>
@@ -80,7 +83,7 @@ footer .wrap { display:flex; gap:8px 20px; flex-wrap:wrap; }
 
   <section id="demo">
     <h2 data-i18n="demo_h">Die Oberfläche ausprobieren</h2>
-    <p class="lead" data-i18n="demo_p">Das ist die echte Seite des Dienstes auf erfundenen Daten eines DXP2800. Klick dich durch: Gehäuse, Lüfter, Verlauf, LEDs, Einstellungen. Änderungen bleiben in deinem Browser, es wird nichts gesendet. Die Oberfläche selbst ist auf Deutsch.</p>
+    <p class="lead" data-i18n="demo_p">Das ist die echte Seite des Dienstes auf erfundenen Daten des Modells, das du oben wählst (zuerst ein DXP2800). Klick dich durch: Gehäuse, Lüfter, Verlauf, LEDs, Einstellungen. Änderungen bleiben in deinem Browser, es wird nichts gesendet. Die Oberfläche selbst ist auf Deutsch.</p>
     <div class="frame">
       <div class="bar"><span class="pill" data-i18n="sample">Beispieldaten</span><span id="demo-product"></span><a id="demo-open" href="demo/" target="_blank" rel="noopener" style="margin-left:auto" data-i18n="open_full">In eigenem Tab öffnen</a></div>
       <iframe id="demo-frame" title="UGREEN NAS Control" src="demo/?product=pbs" loading="lazy"></iframe>
@@ -101,7 +104,7 @@ footer .wrap { display:flex; gap:8px 20px; flex-wrap:wrap; }
   <section id="testers">
     <div class="call">
       <h2 data-i18n="call_h">Tester gesucht</h2>
-      <p data-i18n="call_p">Bisher gibt es genau ein Testgerät: einen DXP2800 mit Proxmox Backup Server. Alles andere ist nicht bestätigt. Du kannst helfen, auch mit einem Gerät, das hier noch nicht steht:</p>
+      <p data-i18n="call_p">Bisher gibt es genau ein Testgerät: einen DXP2800 mit Proxmox Backup Server und Proxmox VE. Alles andere ist nicht bestätigt. Du kannst helfen, auch mit einem Gerät, das hier noch nicht steht:</p>
       <ul>
         <li data-i18n="call_1">Du hast ein anderes UGREEN-Modell mit x86-Prozessor? Lass den Dienst deine Werte lesen und melde, was er findet.</li>
         <li data-i18n="call_2">Du nutzt Proxmox VE? Dieses Paket ist noch auf keinem Gerät gelaufen.</li>
@@ -136,14 +139,14 @@ footer .wrap { display:flex; gap:8px 20px; flex-wrap:wrap; }
       lead: 'Ein kleiner Dienst für Proxmox Backup Server und Proxmox VE: Temperaturen und Lüfter lesen, die LEDs steuern, den Zustand jedes Schachts sehen. Ohne Kernelmodul. Unten läuft die echte Oberfläche mit Beispieldaten.',
       try: 'Live ausprobieren', download: 'Pakete herunterladen',
       demo_h: 'Die Oberfläche ausprobieren',
-      demo_p: 'Das ist die echte Seite des Dienstes auf erfundenen Daten eines DXP2800. Klick dich durch: Gehäuse, Lüfter, Verlauf, LEDs, Einstellungen. Änderungen bleiben in deinem Browser, es wird nichts gesendet. Die Oberfläche selbst ist auf Deutsch.',
+      demo_p: 'Das ist die echte Seite des Dienstes auf erfundenen Daten des Modells, das du oben wählst (zuerst ein DXP2800). Klick dich durch: Gehäuse, Lüfter, Verlauf, LEDs, Einstellungen. Änderungen bleiben in deinem Browser, es wird nichts gesendet. Die Oberfläche selbst ist auf Deutsch.',
       sample: 'Beispieldaten', open_full: 'In eigenem Tab öffnen',
       models_h: 'Dein Modell, dein Stand',
       models_p: 'Der Dienst läuft auf x86-UGREEN-NAS mit Proxmox Backup Server 4 oder Proxmox VE 9. Die ARM-Modelle können kein Proxmox. Getestet ist bisher nur ein Gerät.',
       leg_verified: 'auf einem Gerät bestätigt', leg_reported: 'auf einem Gerät benutzt und als funktionierend gemeldet', leg_open: 'noch nicht', evidence: 'Belege im Testprotokoll',
       pve_note: 'Proxmox VE ist als Paket gebaut, aber auf keinem Gerät getestet.',
       call_h: 'Tester gesucht',
-      call_p: 'Bisher gibt es genau ein Testgerät: einen DXP2800 mit Proxmox Backup Server. Alles andere ist nicht bestätigt. Du kannst helfen, auch mit einem Gerät, das hier noch nicht steht:',
+      call_p: 'Bisher gibt es genau ein Testgerät: einen DXP2800 mit Proxmox Backup Server und Proxmox VE. Alles andere ist nicht bestätigt. Du kannst helfen, auch mit einem Gerät, das hier noch nicht steht:',
       call_1: 'Du hast ein anderes UGREEN-Modell mit x86-Prozessor? Lass den Dienst deine Werte lesen und melde, was er findet.',
       call_2: 'Du nutzt Proxmox VE? Dieses Paket ist noch auf keinem Gerät gelaufen.',
       call_3: 'Du hast einen DXP2800 und traust dich an den Lüfterregler oder die LEDs? Das ist der Teil, der am dringendsten bestätigt werden muss.',
@@ -161,14 +164,14 @@ footer .wrap { display:flex; gap:8px 20px; flex-wrap:wrap; }
       lead: 'A small service for Proxmox Backup Server and Proxmox VE: read temperatures and fans, control the LEDs, see the state of every bay. No kernel module. Below is the real interface on sample data.',
       try: 'Try it live', download: 'Download the packages',
       demo_h: 'Try the interface',
-      demo_p: 'This is the real page of the service on made-up data of a DXP2800. Click through: case, fans, history, LEDs, settings. Changes stay in your browser, nothing is sent. The interface itself is in German.',
+      demo_p: 'This is the real page of the service on made-up data of the model you choose above (a DXP2800 at first). Click through: case, fans, history, LEDs, settings. Changes stay in your browser, nothing is sent. The interface itself is in German.',
       sample: 'Sample data', open_full: 'Open in its own tab',
       models_h: 'Your model, your status',
       models_p: 'The service runs on x86 UGREEN NAS with Proxmox Backup Server 4 or Proxmox VE 9. The ARM models cannot run Proxmox. So far only one device has been tested.',
       leg_verified: 'verified on a device', leg_reported: 'used on a device and reported to work', leg_open: 'not yet', evidence: 'Evidence in the test log',
       pve_note: 'Proxmox VE is built as a package but has not been tested on any device.',
       call_h: 'Testers wanted',
-      call_p: 'So far there is exactly one test device: a DXP2800 with Proxmox Backup Server. Everything else is unconfirmed. You can help, also with a device that is not listed here:',
+      call_p: 'So far there is exactly one test device: a DXP2800 with Proxmox Backup Server and Proxmox VE. Everything else is unconfirmed. You can help, also with a device that is not listed here:',
       call_1: 'Do you have another UGREEN model with an x86 CPU? Let the service read your values and report what it finds.',
       call_2: 'Do you run Proxmox VE? This package has not run on any device yet.',
       call_3: 'Do you have a DXP2800 and dare to try the fan controller or the LEDs? That is the part that most needs confirmation.',
@@ -188,6 +191,8 @@ footer .wrap { display:flex; gap:8px 20px; flex-wrap:wrap; }
   if (!T[lang]) lang = 'de';
   var product = q.get('product') === 'pve' ? 'pve' : (q.get('product') === 'pbs' ? 'pbs' : (store.get('unc-product') === 'pve' ? 'pve' : 'pbs'));
   var models = null;
+  var model = q.get('model') || store.get('unc-model') || 'dxp2800';
+  var catalogue = null;
 
   function $(s) { return document.querySelector(s); }
   function cell(c, l) {
@@ -209,14 +214,30 @@ footer .wrap { display:flex; gap:8px 20px; flex-wrap:wrap; }
     document.querySelectorAll('[data-i18n-aria]').forEach(function (e) { e.setAttribute('aria-label', t[e.dataset.i18nAria]); });
     document.querySelectorAll('[data-lang]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.lang === lang)); });
     document.querySelectorAll('[data-product]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.product === product)); });
-    var frame = $('#demo-frame'), src = 'demo/?product=' + product + (q.get('model') ? '&model=' + encodeURIComponent(q.get('model')) : '');
+    var frame = $('#demo-frame'), src = 'demo/?product=' + product + '&model=' + encodeURIComponent(model);
     if (frame.getAttribute('src') !== src) frame.setAttribute('src', src);
     $('#demo-open').href = src;
     $('#demo-product').textContent = t['product_' + product];
     var pkg = 'ugreen-nas-control-' + product + '_<' + (lang === 'en' ? 'version' : 'Version') + '>_amd64.deb';
     $('#inst-cmd').textContent = '# ' + t['product_' + product] + '\napt install ./' + pkg;
+    $('#model-label').textContent = t.col.model;
     renderModels();
   }
+  function renderPick() {
+    if (!catalogue) return;
+    var series = catalogue.map(function (m) { return m.series; }).filter(function (s, i, a) { return a.indexOf(s) === i; });
+    if (!catalogue.some(function (m) { return m.id === model; })) model = 'dxp2800';
+    $('#model-select').innerHTML = series.map(function (g) {
+      return '<optgroup label="' + g + '">' + catalogue.filter(function (m) { return m.series === g; }).map(function (m) {
+        return '<option value="' + m.id + '">' + m.name + '</option>';
+      }).join('') + '</optgroup>';
+    }).join('');
+    $('#model-select').value = model;
+  }
+  $('#model-select').addEventListener('change', function (e) { model = e.target.value; store.set('unc-model', model); render(); });
+  fetch('demo/api/demo-models.json').then(function (r) { return r.json(); }).then(function (c) { catalogue = c; renderPick(); render(); }).catch(function () {
+    $('#model-select').innerHTML = '<option value="dxp2800">DXP2800</option>';
+  });
   document.addEventListener('click', function (e) {
     var l = e.target.closest('[data-lang]'), p = e.target.closest('[data-product]');
     if (l) { lang = l.dataset.lang; store.set('unc-lang', lang); render(); }
