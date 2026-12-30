@@ -477,7 +477,8 @@ function updateSensors(s) {
     const who = f.auto === false ? (s.control && s.control.active && s.control.header === f.header ? 'Dienst' : 'Manuell') : 'BIOS';
     return snRow(U.icon('fan'), fanName(f.header), `IT8613 · fan${f.header}`, `<span class="sn-pills">${U.pill({ tone: who === 'Dienst' ? 'ok' : 'plain', text: who })}</span><span class="sn-read"><b class="unc-t">${f.rpm} U/min</b></span><span class="sn-read"><small>Leistung</small><b class="unc-t">${f.duty_pct == null ? '–' : f.duty_pct + ' %'}</b></span>`);
   }).join('') || '<p class="unc-empty">Kein Lüfter erkannt.</p>';
-  $('mon-note').textContent = m ? (m.error || '') : 'Der Lüfterchip wird nur gelesen, wenn der Dienst mit -monitor läuft.';
+  const back = s.control && s.control.auto_returns ? `Der Chip hat den Lüfter seit dem Start des Dienstes ${s.control.auto_returns}-mal selbst auf seine Automatik zurückgestellt; der Dienst hat ihn wieder übernommen.` : '';
+  $('mon-note').textContent = m ? (m.error || back) : 'Der Lüfterchip wird nur gelesen, wenn der Dienst mit -monitor läuft.';
   renderWatchdog(s.watchdog);
   renderPowerOn(s.power_on);
   syncStallNotify();

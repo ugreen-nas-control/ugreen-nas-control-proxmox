@@ -302,3 +302,24 @@ func TestStatusNamesHeader(t *testing.T) {
 		t.Fatalf("the status names the header it drives: %d", got)
 	}
 }
+
+func TestTakesTheHeaderBackFromAutomatic(t *testing.T) {
+	c, chip, _ := setup(t)
+	c.Step(std())
+	chip.regs[0x17] |= 0x80 // the chip went back to its automatic mode
+	chip.regs[0x73] = 10
+	c.Step(std())
+	if chip.regs[0x17]&0x80 != 0 {
+		t.Error("the header must be manual again")
+	}
+	if chip.regs[0x73] != 84 {
+		t.Errorf("the duty must be written again although the target did not change: %d", chip.regs[0x73])
+	}
+	if got := c.Status().AutoReturns; got != 1 {
+		t.Errorf("returns %d", got)
+	}
+	c.Step(std())
+	if got := c.Status().AutoReturns; got != 1 {
+		t.Errorf("a held header counts nothing: %d", got)
+	}
+}
