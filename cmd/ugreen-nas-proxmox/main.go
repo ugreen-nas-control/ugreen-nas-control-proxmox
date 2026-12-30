@@ -72,7 +72,7 @@ type real struct {
 }
 
 // bayCounts are the bays of the models the case drawings know; other machines show as many bays as SATA disks.
-var bayCounts = map[string]int{"DXP2800": 2}
+var bayCounts = map[string]int{"DXP2800": 2, "DXP6800 Pro": 6, "DXP6800 Plus": 6, "DXP6800+": 6}
 
 func (r real) Hardware() *sensors.Hardware {
 	h := sensors.BuildHardware(r.Model(), r.disks.Get(), r.ATABays(), bayCounts[r.Model()], r.NetPorts(), r.mem)
