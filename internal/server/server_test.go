@@ -457,3 +457,15 @@ func TestSelfTestWaitsForTheProxmoxService(t *testing.T) {
 		t.Errorf("an insecure answer fails at once: err=%v slept=%d", err, slept)
 	}
 }
+
+// The demo of the DXP2800 GT shows what the service reads there, and nothing it does not do on that model.
+func TestDemoDXP2800GT(t *testing.T) {
+	st, err := NewDemoState("dxp2800-gt", "pve")
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := Demo{State: st}
+	if d.CS201x() == nil || d.Monitor() != nil || d.Control() != nil || d.Watchdog() != nil || d.PowerOn() != nil {
+		t.Error("a GT has a CS201x that is only read")
+	}
+}

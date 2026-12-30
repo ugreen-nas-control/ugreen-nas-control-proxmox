@@ -69,6 +69,7 @@ type real struct {
 
 	powerErr *powerErrors
 	panel    *panelCache
+	cs       *csCache // the DXP2800 GT
 }
 
 // bayCounts are the bays of the models the case drawings know; other machines show as many bays as SATA disks.
@@ -147,10 +148,17 @@ func (r real) PowerOn() *sensors.PowerOn {
 
 func (r real) Panel() *panel.Buttons { return r.panel.Get() }
 
+func (r real) CS201x() *sensors.CS201x { return r.cs.Get() }
+
 func fileLock() (func(), error) { return hw.Lock(lockPath) }
 
 func probe(r sensors.Reader, superio bool) sensors.Probe {
 	p := sensors.Probe{LED: r.ProbeLED()}
+	// The DXP2800 GT has neither the LED controller on the SMBus nor an IT8613E: its CS201x is read on its own.
+	if sensors.IsCS201x(r.Model()) {
+		p.LED.Error = "the LEDs of this model are on the CS201x, not on the SMBus"
+		return p
+	}
 	if !superio {
 		return p
 	}
@@ -171,6 +179,9 @@ func probe(r sensors.Reader, superio bool) sensors.Probe {
 }
 
 func openChip() (*sensors.Chip, func(), error) {
+	if m := sensors.System().Model(); sensors.IsCS201x(m) {
+		return nil, nil, fmt.Errorf("the %s has a CS201x, not an IT8613E: it is only read", m)
+	}
 	ports, err := hw.OpenPorts("/dev/port")
 	if err != nil {
 		return nil, nil, err
@@ -278,7 +289,10 @@ func main() {
 		rl.extra = &poolJobCache{platform: r.Platform(), run: runTool}
 		rl.extra.Start(ctx, 30*time.Second)
 		extra = rl.extra
-		if *monitor && !*once { // a probe run never takes the fan over
+		if *monitor && !*once && sensors.IsCS201x(rl.Model()) {
+			rl.cs = &csCache{}
+			log.Printf("%s: the fans and LEDs are on a CS201x; it is read only", rl.Model())
+		} else if *monitor && !*once { // a probe run never takes the fan over
 			chip, _, err := openChip()
 			if err != nil {
 				log.Printf("fan monitor not available: %v", err)

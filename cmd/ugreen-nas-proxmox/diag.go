@@ -26,6 +26,7 @@ type diagData struct {
 	Watchdog *sensors.Watchdog
 	PowerOn  *sensors.PowerOn
 	Panel    *panel.Buttons
+	CS201x   *sensors.CS201x
 }
 
 var diagModules = []string{"it87", "it87_wdt", "i2c_i801", "i2c_dev", "ugreen_leds"}
@@ -63,7 +64,10 @@ func renderDiag(d diagData) string {
 	if d.Modules["it87"] {
 		check("the kernel module it87 is loaded: it can drive the fan chip at the same time")
 	}
-	if d.Probe.LED.Error != "" {
+	if d.CS201x != nil && d.CS201x.Error != "" {
+		check("CS201x: %s", d.CS201x.Error)
+	}
+	if d.Probe.LED.Error != "" && d.CS201x == nil {
 		check("LED controller: %s", d.Probe.LED.Error)
 	}
 	if d.Chip != "" {
@@ -82,6 +86,10 @@ func renderDiag(d diagData) string {
 	line("### Readings (read only)")
 	line("- LED controller: bus %s addr %s chip id %s match=%v", or(d.Probe.LED.Bus), d.Probe.LED.Addr, or(d.Probe.LED.ChipID), d.Probe.LED.Match)
 	line("- Super-I/O: %s %s %s", or(d.Probe.SuperIO.Port), or(d.Probe.SuperIO.ChipID), d.Probe.SuperIO.Chip)
+	if d.CS201x != nil {
+		j, _ := json.Marshal(d.CS201x)
+		line("- CS201x (fans, temperatures, LEDs): `%s`", j)
+	}
 	if d.Watchdog != nil {
 		line("- Watchdog: %s %s", d.Watchdog.State, d.Watchdog.Raw)
 	}
@@ -126,7 +134,10 @@ func runDiag() int {
 		d.Service = strings.TrimSpace(string(out))
 	}
 	d.Probe = probe(r, true)
-	if chip, closeFn, err := openChip(); err != nil {
+	if sensors.IsCS201x(d.Model) {
+		r := readCS201x()
+		d.CS201x = &r
+	} else if chip, closeFn, err := openChip(); err != nil {
 		d.Chip = err.Error()
 	} else {
 		defer closeFn()
