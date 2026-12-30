@@ -558,7 +558,7 @@
   "led": "power",
   "status": {
    "leds": "partial",
-   "fans": "unsupported",
+   "fans": "community",
    "case": "partial",
    "sensors": "community",
    "panel": "partial"
@@ -637,7 +637,7 @@
    "fans": "community",
    "case": "community",
    "sensors": "community",
-   "panel": "expected"
+   "panel": "partial"
   },
   "hardware": {
    "model": "DXP2800",
@@ -1115,7 +1115,7 @@
    "leds": "community",
    "fans": "community",
    "case": "community",
-   "sensors": "expected",
+   "sensors": "community",
    "panel": "partial"
   },
   "hardware": {
