@@ -48,7 +48,7 @@ Es wird nur geschrieben, was sich geändert hat. Ein Fehler wird beim nächsten 
 ## Noch nicht auf Hardware belegt
 
 - Das Schreiben der LEDs überhaupt (belegt ist nur das Lesen der Kennung).
-- Die **Schachtzuordnung**: Schacht n ist die SATA-Platte am ATA-Port ataN (Schacht 2 ist ata2, ein leerer Schacht 1 verschiebt sie nicht), wie im Unraid-Plugin. Auf dem DXP2800 mit „Identifizieren“ bestätigt: der richtige Schacht blinkt; die Seite Laufwerksstatus zeigt den Port.
+- Die **Schachtzuordnung**: Schacht n ist die SATA-Platte am ATA-Port ataN (Schacht 2 ist ata2, ein leerer Schacht 1 verschiebt sie nicht), wie im Unraid-Plugin (Ausnahme DXP6800: eigene Tabelle, siehe [web-ui.md](web-ui.md)). Auf dem DXP2800 mit „Identifizieren“ bestätigt: der richtige Schacht blinkt; die Seite Laufwerksstatus zeigt den Port.
 - Die **Zustände von Proxmox**: Wie `zpool status`, `smartctl` und die Aufgabenlisten auf einem echten Backup Server und einem VE-Knoten aussehen, ist nach Beispielen und den Handbüchern geparst, auf einem Gerät nicht gesehen. Besonders offen: die Spalten der Ausgabe von `proxmox-backup-manager task list --output-format json` und der Zuordnung von ZFS-Mitgliedern zu Schächten (Geräte `sdX` ohne Partition).
 - Blinken und Atmen: die Zeiten werden auf die Mindestwerte der UGREEN-Treiber angehoben.
 
