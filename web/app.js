@@ -114,6 +114,7 @@ function buildViews() {
        <div class="sn-top" id="sn-top"></div>
        <article class="unc-card">${U.cardHead('Prozessor und Mainboard', { ico: 'chip' })}<div class="sn-list sn-two" id="sn-cpu"></div></article>
        <article class="unc-card">${U.cardHead('Lüfter', { ico: 'fan' })}<div class="sn-list sn-two" id="sn-fans"></div><p class="unc-note" id="mon-note"></p></article>
+       <article class="unc-card" id="c-csled" hidden>${U.cardHead('LEDs am Controller', { ico: 'bulb' })}<div class="sn-list sn-two" id="sn-csled"></div><p class="unc-note">Gelesen aus dem CS201x. Der Dienst steuert diese LEDs noch nicht.</p></article>
        <article class="unc-card" id="sn-nvme-card">${U.cardHead('NVMe-SSDs', { ico: 'm2' })}<div class="sn-list" id="sn-nvme"></div></article>
        <article class="unc-card">${U.cardHead('Laufwerke', { ico: 'drives' })}<div class="sn-list sn-two" id="sn-disks"></div><p class="unc-note" id="sn-disk-note"></p></article>
        <article class="unc-card">${U.cardHead('Netzwerk', { ico: 'net' })}<div class="sn-list" id="sn-net"></div></article>
@@ -352,7 +353,8 @@ function paintLedsOn(hero, looks) {
 
 function fanTiles(s) {
   const mon = s.monitor && s.monitor.fans ? s.monitor.fans.filter((f) => f.confirmed && (f.rpm > 0 || f.header === 3)) : [];
-  const tiles = mon.length ? mon.map((f) => ({ id: 'h' + f.header, name: fanName(f.header), rpm: f.rpm, pct: f.duty_pct, auto: f.auto }))
+  const cs = s.cs201x && s.cs201x.fans;
+  const tiles = cs ? cs.map((f) => ({ id: f.name, name: CS_FANS[f.name][0], rpm: f.rpm, pct: f.duty_pct, auto: true })) : mon.length ? mon.map((f) => ({ id: 'h' + f.header, name: fanName(f.header), rpm: f.rpm, pct: f.duty_pct, auto: f.auto }))
     : (s.fans || []).map((f) => ({ id: f.name, name: f.name, rpm: f.rpm, pct: f.pwm == null ? null : Math.round(f.pwm * 100 / 255), auto: null }));
   return tiles.length ? tiles.map((f) => `<div class="unc-fantile ${f.rpm > 0 ? '' : 'stopped'}">${U.fanIcon({ id: f.id, rpm: f.rpm }, U.icon('fan'))}
       <div class="unc-fantile-text"><strong>${esc(f.name)}</strong><span>${f.auto === true ? 'Automatik des Chips' : f.auto === false ? 'vom Dienst gesetzt' : ''}</span></div>
@@ -439,6 +441,11 @@ function driveCard(b) {
 const FAN_NAMES = { 2: 'CPU-Lüfter', 3: 'Gehäuselüfter 1', 4: 'Gehäuselüfter 2' };
 const fanName = (h) => FAN_NAMES[h] || 'Lüfter ' + h;
 
+// The fans of the CS201x (DXP2800 GT): name and the label of its header.
+const CS_FANS = { cpu: ['CPU-Lüfter', 'fan1'], system: ['Gehäuselüfter', 'fan3'] };
+const CS_LEDS = { power: 'Power-LED', netdev: 'Netzwerk-LED', disk1: 'Schacht 1', disk2: 'Schacht 2' };
+const CS_MODES = { off: 'aus', on: 'an', blink: 'blinkt', breath: 'atmet' };
+
 const TEMP_AT = { cpu: [70, 85], disk: [45, 55], nvme: [60, 75], other: [60, 80] };
 const tempB = (t, kind) => (t == null ? '<b class="unc-t na">–</b>' : `<b class="unc-t ${t >= TEMP_AT[kind][1] ? 'hot' : t >= TEMP_AT[kind][0] ? 'warm' : 'ok'}">${tDeg(t)}</b>`);
 const snRow = (ico, name, sub, right) => `<div class="sn-row"><span class="sn-ico">${ico}</span><div class="sn-name"><strong>${name}</strong><small class="unc-muted">${sub}</small></div><div class="sn-val">${right}</div></div>`;
@@ -447,8 +454,9 @@ const snRead = (label, v, kind) => `<span class="sn-read"><small>${esc(label)}</
 function updateSensors(s) {
   const hw = s.hardware || {}, mon = s.monitor, led = (s.probe || {}).led || {}, inf = s.info || {};
   const chip = (ic, title, found, name, sub) => `<div class="sn-chip"><span class="sn-ico lg">${ic}</span><div><small class="unc-muted">${title}</small><strong>${name}</strong><small class="unc-muted">${sub}</small></div>${U.pill({ tone: found ? 'ok' : 'bad', text: found ? 'Gefunden' : 'Nicht gefunden' })}</div>`;
-  $('sn-top').innerHTML = chip(U.icon('fan'), 'Lüfterchip', !!(mon && mon.base), mon && mon.base ? 'ITE IT8613E' : '–', mon && mon.base ? 'Basisadresse ' + esc(mon.base) : esc((mon && mon.error) || 'Der Dienst läuft ohne -monitor'))
-    + chip(U.icon('bulb'), 'LED-Controller', !!led.chip_id, led.chip_id ? 'I²C-Controller' : '–', led.chip_id ? `Kennung ${esc(led.chip_id)} · Adresse ${esc(led.addr)}${led.bus ? ' · ' + esc(led.bus) : ''}` : 'nicht gelesen')
+  const csx = s.cs201x;
+  $('sn-top').innerHTML = (csx ? chip(U.icon('fan'), 'Lüfter- und LED-Chip', !!csx.base, csx.base ? 'Chipsea CS201x' : '–', csx.base ? 'Basisadresse ' + esc(csx.base) : esc(csx.error || 'nicht gelesen')) : chip(U.icon('fan'), 'Lüfterchip', !!(mon && mon.base), mon && mon.base ? 'ITE IT8613E' : '–', mon && mon.base ? 'Basisadresse ' + esc(mon.base) : esc((mon && mon.error) || 'Der Dienst läuft ohne -monitor')))
+    + (csx ? '' : chip(U.icon('bulb'), 'LED-Controller', !!led.chip_id, led.chip_id ? 'I²C-Controller' : '–', led.chip_id ? `Kennung ${esc(led.chip_id)} · Adresse ${esc(led.addr)}${led.bus ? ' · ' + esc(led.bus) : ''}` : 'nicht gelesen'))
     + `<div class="sn-chip"><span class="sn-ico lg">${U.icon('board')}</span><div><small class="unc-muted">Modell</small><strong>${esc(s.model || 'unbekannt')}</strong><small class="unc-muted">${esc([inf.bios && 'BIOS ' + inf.bios, inf.bios_date].filter(Boolean).join(' · '))}</small><small class="unc-muted">${esc([shortCpu(hw.cpu), hw.threads && hw.threads + ' Threads'].filter(Boolean).join(' · '))}</small></div></div>`;
   const lim = (s.config && s.config.limits) || {};
   const pills = (s.control && s.control.active ? U.pill({ tone: 'plain', ico: 'fan', text: 'steuert Lüfter' }) : '') + (lim.cpu ? `<span class="unc-pill">Grenze ${tDeg(lim.cpu)}</span>` : '');
@@ -457,7 +465,9 @@ function updateSensors(s) {
     + (hw.core_c != null ? snRow(U.icon('gauge'), 'Kerne (heißester)', esc(hw.cpu_chip || 'coretemp'), tempB(hw.core_c, 'cpu')) : '')
     + (hw.gpu_c != null ? snRow(U.icon('pcie'), 'Grafik (iGPU)', esc(hw.gpu_chip || ''), tempB(hw.gpu_c, 'cpu')) : '')
     + (hw.board_c != null ? snRow(U.icon('board'), 'ACPI-Zone', `acpitz: Fester BIOS-Wert (etwa ${tDeg(hw.board_c)}), keine Messung. Nicht für die Lüfter genutzt.`, `<b class="unc-t na">${tDeg(hw.board_c)}</b>`) : '')
-    + chipTemps;
+    + chipTemps
+    + (s.cs201x && s.cs201x.board_c != null ? snRow(U.icon('board'), 'Mainboard', 'Chipsea CS201x', tempB(s.cs201x.board_c, 'other')) : '')
+    + (s.cs201x && s.cs201x.cpu_c != null ? snRow(U.icon('fan'), 'CPU-Fühler des Lüfter-Chips', 'Chipsea CS201x', tempB(s.cs201x.cpu_c, 'cpu')) : '');
   const nv = hw.nvme || [];
   $('sn-nvme-card').hidden = !nv.length;
   $('sn-nvme').innerHTML = nv.map((n) => snRow(U.icon('m2'), (n.slot || 'm2').toUpperCase().replace('M2-', 'M.2-'), esc(n.model || n.id),
@@ -473,12 +483,17 @@ function updateSensors(s) {
     m.size_mb ? `<strong>${ramText(m.size_mb)} ${esc(m.type || '')}</strong><span class="sn-read"><small>Takt</small><b class="unc-t">${m.configured_mt || m.speed_mt || '–'} MT/s</b></span>` : '')).join('') || '<p class="unc-empty">Die Speichermodule sind nicht lesbar.</p>';
   const m = s.monitor;
   const shown = ((m && m.fans) || []).filter((f) => f.confirmed && !f.note && (f.rpm > 0 || (s.control && s.control.active && s.control.header === f.header)));
-  $('sn-fans').innerHTML = shown.map((f) => {
+  const cs = s.cs201x;
+  if (cs) {
+    $('sn-fans').innerHTML = (cs.fans || []).map((f) => snRow(U.icon('fan'), CS_FANS[f.name][0], `CS201x · ${CS_FANS[f.name][1]}`, `<span class="sn-pills">${U.pill({ tone: 'plain', text: 'BIOS' })}</span><span class="sn-read"><b class="unc-t">${f.rpm} U/min</b></span><span class="sn-read"><small>Leistung</small><b class="unc-t">${f.duty_pct} %</b></span>`)).join('') || '<p class="unc-empty">Kein Lüfter lesbar.</p>';
+  } else $('sn-fans').innerHTML = shown.map((f) => {
     const who = f.auto === false ? (s.control && s.control.active && s.control.header === f.header ? 'Dienst' : 'Manuell') : 'BIOS';
     return snRow(U.icon('fan'), fanName(f.header), `IT8613 · fan${f.header}`, `<span class="sn-pills">${U.pill({ tone: who === 'Dienst' ? 'ok' : 'plain', text: who })}</span><span class="sn-read"><b class="unc-t">${f.rpm} U/min</b></span><span class="sn-read"><small>Leistung</small><b class="unc-t">${f.duty_pct == null ? '–' : f.duty_pct + ' %'}</b></span>`);
   }).join('') || '<p class="unc-empty">Kein Lüfter erkannt.</p>';
   const back = s.control && s.control.auto_returns ? `Der Chip hat den Lüfter seit dem Start des Dienstes ${s.control.auto_returns}-mal selbst auf seine Automatik zurückgestellt; der Dienst hat ihn wieder übernommen.` : '';
-  $('mon-note').textContent = m ? (m.error || back) : 'Der Lüfterchip wird nur gelesen, wenn der Dienst mit -monitor läuft.';
+  $('mon-note').textContent = cs ? (cs.error || 'Der CS201x wird nur gelesen; die Lüfter regelt das BIOS.') : m ? (m.error || back) : 'Der Lüfterchip wird nur gelesen, wenn der Dienst mit -monitor läuft.';
+  $('c-csled').hidden = !(cs && cs.leds);
+  $('sn-csled').innerHTML = ((cs && cs.leds) || []).map((l) => snRow(U.icon('bulb'), CS_LEDS[l.name] || esc(l.name), `${CS_MODES[l.mode] || 'Modus ' + esc(l.mode)} · Helligkeit ${Math.round(l.brightness * 100 / 255)} %`, `<code>${esc(l.color)}</code>`)).join('');
   renderWatchdog(s.watchdog);
   renderPowerOn(s.power_on);
   syncStallNotify();
