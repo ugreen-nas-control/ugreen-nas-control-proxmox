@@ -50,13 +50,16 @@ type Settings struct {
 
 // Status is what the page shows.
 type Status struct {
-	Enabled    bool   `json:"enabled"`
-	Active     bool   `json:"active"`           // the header is held in manual mode by this program
-	Header     int    `json:"header,omitempty"` // the fan header this controller drives
-	TargetPct  *int   `json:"target_pct,omitempty"`
-	AppliedPct *int   `json:"applied_pct,omitempty"`
-	Reason     string `json:"reason,omitempty"`
-	Stalled    bool   `json:"stalled"`
+	Enabled bool `json:"enabled"`
+	Active  bool `json:"active"`           // the header is held in manual mode by this program
+	Header  int  `json:"header,omitempty"` // the fan header this controller drives
+	// Role and Fans are set by a Group: the role of the fan, and the status of every fan.
+	Role       string   `json:"role,omitempty"`
+	Fans       []Status `json:"fans,omitempty"`
+	TargetPct  *int     `json:"target_pct,omitempty"`
+	AppliedPct *int     `json:"applied_pct,omitempty"`
+	Reason     string   `json:"reason,omitempty"`
+	Stalled    bool     `json:"stalled"`
 	// Quiet says that a quiet window covers now; QuietPct is its cap.
 	// AutoReturns counts the times the chip went back to its automatic mode while this program held the header.
 	AutoReturns int    `json:"auto_returns,omitempty"`

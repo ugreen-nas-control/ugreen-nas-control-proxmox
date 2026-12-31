@@ -62,7 +62,7 @@ What has been seen on the DXP2800 (BIOS `EM_DXP2800_V1.0.26`):
 | Power on after a power loss: reading / setting | ● reading, ○ setting | ● reading |
 | Watchdog and front panel: reading | ● (the power button is an ACPI button here) | ● |
 
-● verified on a device · ◐ used on a device and reported to work, single steps not recorded · ○ not yet. LEDs can be switched on (off by default) on the DXP2800/S, DXP4800 family, DXP6800 family, DXP8800 family and the DX4600/4700, as in the Unraid plugin; with Proxmox that is so far only seen on the DXP2800 ([leds.md](docs/leds.md)). Fans and power-on are **not written** on other models than the DXP2800. The DXP2800 GT is built differently: its fans and LEDs sit on a CS201x, which is only read so far ([cs201x.md](docs/cs201x.md)).
+● verified on a device · ◐ used on a device and reported to work, single steps not recorded · ○ not yet. LEDs can be switched on (off by default) on the DXP2800/S, DXP4800 family, DXP6800 family, DXP8800 family and the DX4600/4700, as in the Unraid plugin; with Proxmox that is so far only seen on the DXP2800 ([leds.md](docs/leds.md)). Fan control (off by default) exists on the DXP2800 and DXP6800 Pro, and on the DXP4800, DXP4800 Plus/Pro, DXP6800/Plus, DXP8800 family and DXP480T Plus after you confirmed the wiring on your box ([controller.md](docs/controller.md)); with Proxmox that is so far only seen on the DXP2800. Power-on is **written** on the DXP2800 only. The DXP2800 GT is built differently: its fans and LEDs sit on a CS201x, which is only read so far ([cs201x.md](docs/cs201x.md)).
 
 **Models that need testing.** Every ○ model above. A test is quick and mostly reading:
 

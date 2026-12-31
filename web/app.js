@@ -251,7 +251,7 @@ function buildViews() {
        <article class="unc-card">${U.cardHead('Lüftersteuerung', { ico: 'fan' })}
          ${U.switchRow({ id: 'ctl-on', title: 'Lüftersteuerung dieses Dienstes einschalten', hint: '', hintId: 'ctl-state' })}
          <p class="unc-note">Ausschalten, wenn ein anderes Programm die Lüfter steuert. Dann fasst dieser Dienst den Lüfter-Chip nicht an, und die Lüfter bekommen die Automatik des Chips zurück. Die Kurve stellst du unter Lüfter ein.</p>
-         <p class="unc-note" id="ctl-na" hidden>Für dieses Gerät gibt es keine Lüftersteuerung. Sie setzt eine bestätigte Verdrahtung voraus.</p></article>
+         <p class="unc-note" id="ctl-na" hidden>Keine Lüftersteuerung. Sie setzt eine bestätigte Verdrahtung voraus. Bei DXP4800, DXP6800, DXP8800 und DXP480T Plus prüfst du jeden Anschluss mit <code>ugreen-nas-proxmox -fan-test</code> und bestätigst sie mit <code>-fan-map</code>; danach den Dienst neu starten.</p></article>
               <article class="unc-card" id="c-pwr" hidden>${U.cardHead('Einschalten nach Stromausfall', { ico: 'power' })}<div id="t-pwr"></div><div class="unc-form" id="pwr-set" hidden><label for="pwr-sel">Beim Start des Dienstes setzen</label><select id="pwr-sel"><option value="">nicht ändern</option><option value="on">einschalten</option><option value="off">ausgeschaltet bleiben</option><option value="last">Zustand vor dem Ausfall</option></select>${U.btn({ label: 'Übernehmen', ico: 'check', small: true, attrs: 'id="pwr-apply"' })}</div><p class="unc-muted" id="pwr-msg"></p><p class="unc-muted" id="pwr-note"></p></article>
        <article class="unc-card">${U.cardHead('Meldungen an Proxmox', { ico: 'bell' })}
          <p class="unc-muted">Der Dienst kann Proxmox etwas melden, zum Beispiel wenn ein Lüfter steht. Er schickt dazu eine Mail an root; Proxmox macht daraus eine Benachrichtigung vom Typ <b>system-mail</b> und leitet sie über deine Matcher und Ziele weiter (Mail, Gotify, Webhook). Der Betreff beginnt mit „UGREEN NAS Control:“, daran kannst du einen Matcher festmachen.</p>
@@ -357,7 +357,7 @@ function paintLedsOn(hero, looks) {
 function fanTiles(s) {
   const mon = s.monitor && s.monitor.fans ? s.monitor.fans.filter((f) => f.confirmed && (f.rpm > 0 || f.header === 3)) : [];
   const cs = s.cs201x && s.cs201x.fans;
-  const tiles = cs ? cs.map((f) => ({ id: f.name, name: CS_FANS[f.name][0], rpm: f.rpm, pct: f.duty_pct, auto: true })) : mon.length ? mon.map((f) => ({ id: 'h' + f.header, name: fanName(f.header), rpm: f.rpm, pct: f.duty_pct, auto: f.auto }))
+  const tiles = cs ? cs.map((f) => ({ id: f.name, name: CS_FANS[f.name][0], rpm: f.rpm, pct: f.duty_pct, auto: true })) : mon.length ? mon.map((f) => ({ id: 'h' + f.header, name: fanName(f.header, s), rpm: f.rpm, pct: f.duty_pct, auto: f.auto }))
     : (s.fans || []).map((f) => ({ id: f.name, name: f.name, rpm: f.rpm, pct: f.pwm == null ? null : Math.round(f.pwm * 100 / 255), auto: null }));
   return tiles.length ? tiles.map((f) => `<div class="unc-fantile ${f.rpm > 0 ? '' : 'stopped'}">${U.fanIcon({ id: f.id, rpm: f.rpm }, U.icon('fan'))}
       <div class="unc-fantile-text"><strong>${esc(f.name)}</strong><span>${f.auto === true ? 'Automatik des Chips' : f.auto === false ? 'vom Dienst gesetzt' : ''}</span></div>
@@ -442,7 +442,17 @@ function driveCard(b) {
 }
 
 const FAN_NAMES = { 2: 'CPU-Lüfter', 3: 'Gehäuselüfter 1', 4: 'Gehäuselüfter 2' };
-const fanName = (h) => FAN_NAMES[h] || 'Lüfter ' + h;
+// Every controller the service runs: one per fan header.
+const controllers = (s) => (s && s.control ? s.control.fans || [s.control] : []);
+const holds = (s, h) => controllers(s).some((c) => c.active && c.header === h);
+// The name of a header: by the role the controller has for it (the wiring differs between models), else as on the plugin's boxes.
+function fanName(h, s) {
+  const list = controllers(s || status), me = list.find((c) => c.header === h);
+  if (!me || !me.role) return FAN_NAMES[h] || 'Lüfter ' + h;
+  if (me.role === 'cpu') return 'CPU-Lüfter';
+  const cases = list.filter((c) => c.role === 'case').map((c) => c.header).sort();
+  return cases.length > 1 ? 'Gehäuselüfter ' + (cases.indexOf(h) + 1) : 'Gehäuselüfter';
+}
 
 // The fans of the CS201x (DXP2800 GT): name and the label of its header.
 const CS_FANS = { cpu: ['CPU-Lüfter', 'fan1'], system: ['Gehäuselüfter', 'fan3'] };
@@ -485,13 +495,13 @@ function updateSensors(s) {
   $('sn-ram').innerHTML = mods.map((m, i) => snRow(U.icon('ram'), 'RAM-Slot ' + (i + 1), m.size_mb ? esc([m.manufacturer, m.part_number].filter(Boolean).join(' · ')) : 'leer',
     m.size_mb ? `<strong>${ramText(m.size_mb)} ${esc(m.type || '')}</strong><span class="sn-read"><small>Takt</small><b class="unc-t">${m.configured_mt || m.speed_mt || '–'} MT/s</b></span>` : '')).join('') || '<p class="unc-empty">Die Speichermodule sind nicht lesbar.</p>';
   const m = s.monitor;
-  const shown = ((m && m.fans) || []).filter((f) => f.confirmed && !f.note && (f.rpm > 0 || (s.control && s.control.active && s.control.header === f.header)));
+  const shown = ((m && m.fans) || []).filter((f) => f.confirmed && !f.note && (f.rpm > 0 || holds(s, f.header)));
   const cs = s.cs201x;
   if (cs) {
     $('sn-fans').innerHTML = (cs.fans || []).map((f) => snRow(U.icon('fan'), CS_FANS[f.name][0], `CS201x · ${CS_FANS[f.name][1]}`, `<span class="sn-pills">${U.pill({ tone: 'plain', text: 'BIOS' })}</span><span class="sn-read"><b class="unc-t">${f.rpm} U/min</b></span><span class="sn-read"><small>Leistung</small><b class="unc-t">${f.duty_pct} %</b></span>`)).join('') || '<p class="unc-empty">Kein Lüfter lesbar.</p>';
   } else $('sn-fans').innerHTML = shown.map((f) => {
-    const who = f.auto === false ? (s.control && s.control.active && s.control.header === f.header ? 'Dienst' : 'Manuell') : 'BIOS';
-    return snRow(U.icon('fan'), fanName(f.header), `IT8613 · fan${f.header}`, `<span class="sn-pills">${U.pill({ tone: who === 'Dienst' ? 'ok' : 'plain', text: who })}</span><span class="sn-read"><b class="unc-t">${f.rpm} U/min</b></span><span class="sn-read"><small>Leistung</small><b class="unc-t">${f.duty_pct == null ? '–' : f.duty_pct + ' %'}</b></span>`);
+    const who = f.auto === false ? (holds(s, f.header) ? 'Dienst' : 'Manuell') : 'BIOS';
+    return snRow(U.icon('fan'), fanName(f.header, s), `IT8613 · fan${f.header}`, `<span class="sn-pills">${U.pill({ tone: who === 'Dienst' ? 'ok' : 'plain', text: who })}</span><span class="sn-read"><b class="unc-t">${f.rpm} U/min</b></span><span class="sn-read"><small>Leistung</small><b class="unc-t">${f.duty_pct == null ? '–' : f.duty_pct + ' %'}</b></span>`);
   }).join('') || '<p class="unc-empty">Kein Lüfter erkannt.</p>';
   const back = s.control && s.control.auto_returns ? `Der Chip hat den Lüfter seit dem Start des Dienstes ${s.control.auto_returns}-mal selbst auf seine Automatik zurückgestellt; der Dienst hat ihn wieder übernommen.` : '';
   $('mon-note').textContent = cs ? (cs.error || 'Der CS201x wird nur gelesen; die Lüfter regelt das BIOS.') : m ? (m.error || back) : 'Der Lüfterchip wird nur gelesen, wenn der Dienst mit -monitor läuft.';

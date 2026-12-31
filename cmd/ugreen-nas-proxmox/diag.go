@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/ugreen-nas-control/ugreen-nas-control-proxmox/internal/config"
 	"github.com/ugreen-nas-control/ugreen-nas-control-proxmox/internal/panel"
 	"github.com/ugreen-nas-control/ugreen-nas-control-proxmox/internal/sensors"
 )
@@ -27,6 +28,7 @@ type diagData struct {
 	PowerOn  *sensors.PowerOn
 	Panel    *panel.Buttons
 	CS201x   *sensors.CS201x
+	FanMap   string // the confirmed wiring of the config, empty when none
 }
 
 var diagModules = []string{"it87", "it87_wdt", "i2c_i801", "i2c_dev", "ugreen_leds"}
@@ -90,6 +92,9 @@ func renderDiag(d diagData) string {
 		j, _ := json.Marshal(d.CS201x)
 		line("- CS201x (fans, temperatures, LEDs): `%s`", j)
 	}
+	if d.FanMap != "" {
+		line("- Fan map confirmed by the user: %s", d.FanMap)
+	}
 	if d.Watchdog != nil {
 		line("- Watchdog: %s %s", d.Watchdog.State, d.Watchdog.Raw)
 	}
@@ -132,6 +137,12 @@ func runDiag() int {
 	}
 	if out, err := r.Run("systemctl", "is-active", "ugreen-nas-control-proxmox"); err == nil || len(out) > 0 {
 		d.Service = strings.TrimSpace(string(out))
+	}
+	if store, err := config.Open("/etc/ugreen-nas-control/config.json"); err == nil {
+		if m := store.Get().FanMap; len(m) > 0 {
+			j, _ := json.Marshal(m)
+			d.FanMap = string(j)
+		}
 	}
 	d.Probe = probe(r, true)
 	if sensors.IsCS201x(d.Model) {
