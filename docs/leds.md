@@ -1,12 +1,23 @@
 # LEDs
 
-Der Dienst schreibt die Front-LEDs des **DXP2800** über den LED-Controller (I2C-Adresse `0x3a` am SMBus I801). Frame, Befehle und
+Der Dienst schreibt die Front-LEDs der Modelle unten über den LED-Controller (I2C-Adresse `0x3a` am SMBus I801). Frame, Befehle und
 Bestätigung folgen dem LED-Tool des Unraid-Plugins (MIT) und miskcoo/ugreen_leds_controller:
 
 - ein Registerblock pro LED, Prüfsumme big-endian, der Controller bestätigt mit einer 1 in Register `0x80`; bis zu fünf Versuche je Frame;
-- zwei Frames: der DX/DXP-Frame (mit der ID im Block) und der SMBus-Block-Frame (ohne ID). Die Reihenfolge folgt der DMI-Systemversion
-  (`EM_` darin: DX/DXP zuerst); der Frame, der zuletzt bestätigt wurde, geht danach zuerst;
-- LEDs des DXP2800: `power`, `netdev`, `disk1`, `disk2`.
+- der DX/DXP-Frame (mit der ID im Block). DXP2800, DXP6800 und DXP6800S haben zusätzlich den SMBus-Block-Frame (ohne ID) als
+  zweiten; beim DXP2800 folgt die Reihenfolge der DMI-Systemversion (`EM_` darin: DX/DXP zuerst), und der zuletzt bestätigte Frame geht danach zuerst;
+- LEDs: `power`, `netdev` und `disk1` bis `disk<Schächte>`.
+
+## Modelle
+
+| Modell | Schächte |
+|---|---|
+| DXP2800, DXP2800S | 2 |
+| DXP4800, DXP4800 Plus / Pro, DXP4800S, DX4600, DX4600 Pro, DX4600+, DX4700+ | 4 |
+| DXP6800, DXP6800 Plus / Pro, DXP6800S, DXP6800 Ultra | 6 |
+| DXP8800, DXP8800 Pro / Plus, DXP8800 Ultra | 8 |
+
+Die Modelle, Schächte und Frames stammen aus dem Unraid-Plugin 6.1.0, wo die LEDs auf den meisten dieser Geräte von Nutzern bestätigt sind ([Hardwareliste](https://github.com/ugreen-nas-control/ugreen-nas-control/blob/main/docs/hardware.md)); **mit diesem Dienst ist nur der DXP2800 auf einem Gerät gesehen**. Noch nicht dabei: DXP4800 GT (anderer Bus), DXP2800 GT (CS201x, [cs201x.md](cs201x.md)), DXP480T Plus (anderer Chip), iDX (andere Frames), DXP2800 SUB2 (Intel-LPSS-Bus: der Controller antwortet am I801 nicht, der Dienst schreibt dort nichts).
 
 ## Einschalten
 
@@ -47,8 +58,8 @@ Es wird nur geschrieben, was sich geändert hat. Ein Fehler wird beim nächsten 
 
 ## Noch nicht auf Hardware belegt
 
-- Das Schreiben der LEDs überhaupt (belegt ist nur das Lesen der Kennung).
-- Die **Schachtzuordnung**: Schacht n ist die SATA-Platte am ATA-Port ataN (Schacht 2 ist ata2, ein leerer Schacht 1 verschiebt sie nicht), wie im Unraid-Plugin. Auf dem DXP2800 mit „Identifizieren“ bestätigt: der richtige Schacht blinkt; die Seite Laufwerksstatus zeigt den Port.
+- Das Schreiben der LEDs auf anderen Modellen als dem DXP2800.
+- Die **Schachtzuordnung**: Schacht n ist die SATA-Platte am ATA-Port ataN (Schacht 2 ist ata2, ein leerer Schacht 1 verschiebt sie nicht), wie im Unraid-Plugin (Ausnahme DXP6800: eigene Tabelle, siehe [web-ui.md](web-ui.md)). Auf dem DXP2800 mit „Identifizieren“ bestätigt: der richtige Schacht blinkt; die Seite Laufwerksstatus zeigt den Port.
 - Die **Zustände von Proxmox**: Wie `zpool status`, `smartctl` und die Aufgabenlisten auf einem echten Backup Server und einem VE-Knoten aussehen, ist nach Beispielen und den Handbüchern geparst, auf einem Gerät nicht gesehen. Besonders offen: die Spalten der Ausgabe von `proxmox-backup-manager task list --output-format json` und der Zuordnung von ZFS-Mitgliedern zu Schächten (Geräte `sdX` ohne Partition).
 - Blinken und Atmen: die Zeiten werden auf die Mindestwerte der UGREEN-Treiber angehoben.
 

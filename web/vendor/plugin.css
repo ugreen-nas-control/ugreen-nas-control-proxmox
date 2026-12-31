@@ -1,4 +1,4 @@
-/* Vendored from https://github.com/ugreen-nas-control/ugreen-nas-control at 2da2f5984ea894c15023d5711c42effe38f3721d (MIT).
+/* Vendored from https://github.com/ugreen-nas-control/ugreen-nas-control at c8e2c204a97628d44cadc08eee8d8366bac46a16 (MIT).
    Copied by scripts/vendor-plugin-ui.sh; do not edit, rerun the script. */
 /*
  * UGREEN NAS Control – everything is scoped to .unc so Unraid's own
@@ -2932,6 +2932,9 @@
 .unc-rear6011 .r-ac svg { width: 7cqi; }
 .unc-rear6011 .r-hdmi svg { width: 5.4cqi; }
 .unc-rear6011 .r-abs[class*="r-usb"] svg { width: 3.6cqi; }
+.unc-rear6011 .r-usb-vertical span { display: flex; height: 3.1cqi; align-items: center; }
+.unc-rear6011 .r-usb-vertical span svg { width: 3.1cqi; transform: rotate(90deg); }
+.unc-rear6011 .r-usb-vertical b { white-space: nowrap; }
 .unc-rear6011 .r-lan svg { width: 5cqi; }
 .unc-rear6011 .r-reset svg { width: 1.7cqi; }
 .unc-rear6011 .r-fan .unc-fan-icon { width: 17cqi; height: 17cqi; }

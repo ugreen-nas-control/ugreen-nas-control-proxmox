@@ -139,11 +139,22 @@
       });
       // The LEDs of the model: one per present bay, the power LED and the network LED; none on a model without LED control.
       if (m.led === 'none') s.led = null;
-      else if (s.led) s.led.looks = ledLooks(m, s.hardware, r[3]);
+      else if (s.led) {
+        s.led.looks = ledLooks(m, s.hardware, r[3]);
+        // The LEDs of the model in register order, as the service names them.
+        s.led.names = m.led === 'power' ? ['power', 'netdev'] : ['power', 'netdev'].concat(s.hardware.bays.map(function (b) { return 'disk' + b.bay; }));
+      }
       // The quiet window, as the controller reports it.
       if (s.control && r[3].quiet && quietActive(r[3].quiet, new Date())) { s.control.quiet = true; s.control.quiet_pct = r[3].quiet.pct; }
       if (s.cpu_c != null) s.cpu_c = Math.round(wave(52, 8, 20));
       (s.fans || []).forEach(function (f) { f.rpm = Math.round(wave(1180, 80, 15)); });
+      // The DXP2800 GT has a CS201x instead of the IT8613E, as internal/server/demo.go says.
+      if (String(s.model).indexOf('DXP2800 GT') === 0) {
+        delete s.monitor; delete s.control; delete s.watchdog; delete s.power_on;
+        s.probe = { led: { addr: '0x3a', match: false, error: 'the LEDs of this model are on the CS201x, not on the SMBus' }, superio: { checked: false } };
+        s.cs201x = { chip_id: '0x2011', host_ec: 'active', base: '0x0a20', cpu_c: 46, board_c: 38, fans: [{ name: 'cpu', enabled_reg: 1, duty_pct: 25, rpm: 1834 }, { name: 'system', enabled_reg: 1, duty_pct: 25, rpm: 603 }],
+          leds: ['power', 'netdev', 'disk1', 'disk2'].map(function (n) { return { name: n, mode: 'on', brightness: 255, color: '#ffffff' }; }) };
+      }
       if (s.info) {
         s.info.product_version = product === 'pve' ? '9.1.2' : '4.2.15';
         s.info.uptime_s = (s.info.uptime_s || 0) + Math.round((Date.now() - started) / 1000);

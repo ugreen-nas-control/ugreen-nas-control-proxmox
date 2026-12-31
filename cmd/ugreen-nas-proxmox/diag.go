@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/ugreen-nas-control/ugreen-nas-control-proxmox/internal/config"
 	"github.com/ugreen-nas-control/ugreen-nas-control-proxmox/internal/panel"
 	"github.com/ugreen-nas-control/ugreen-nas-control-proxmox/internal/sensors"
 )
@@ -26,6 +27,8 @@ type diagData struct {
 	Watchdog *sensors.Watchdog
 	PowerOn  *sensors.PowerOn
 	Panel    *panel.Buttons
+	CS201x   *sensors.CS201x
+	FanMap   string // the confirmed wiring of the config, empty when none
 }
 
 var diagModules = []string{"it87", "it87_wdt", "i2c_i801", "i2c_dev", "ugreen_leds"}
@@ -63,7 +66,10 @@ func renderDiag(d diagData) string {
 	if d.Modules["it87"] {
 		check("the kernel module it87 is loaded: it can drive the fan chip at the same time")
 	}
-	if d.Probe.LED.Error != "" {
+	if d.CS201x != nil && d.CS201x.Error != "" {
+		check("CS201x: %s", d.CS201x.Error)
+	}
+	if d.Probe.LED.Error != "" && d.CS201x == nil {
 		check("LED controller: %s", d.Probe.LED.Error)
 	}
 	if d.Chip != "" {
@@ -82,6 +88,13 @@ func renderDiag(d diagData) string {
 	line("### Readings (read only)")
 	line("- LED controller: bus %s addr %s chip id %s match=%v", or(d.Probe.LED.Bus), d.Probe.LED.Addr, or(d.Probe.LED.ChipID), d.Probe.LED.Match)
 	line("- Super-I/O: %s %s %s", or(d.Probe.SuperIO.Port), or(d.Probe.SuperIO.ChipID), d.Probe.SuperIO.Chip)
+	if d.CS201x != nil {
+		j, _ := json.Marshal(d.CS201x)
+		line("- CS201x (fans, temperatures, LEDs): `%s`", j)
+	}
+	if d.FanMap != "" {
+		line("- Fan map confirmed by the user: %s", d.FanMap)
+	}
 	if d.Watchdog != nil {
 		line("- Watchdog: %s %s", d.Watchdog.State, d.Watchdog.Raw)
 	}
@@ -125,8 +138,17 @@ func runDiag() int {
 	if out, err := r.Run("systemctl", "is-active", "ugreen-nas-control-proxmox"); err == nil || len(out) > 0 {
 		d.Service = strings.TrimSpace(string(out))
 	}
+	if store, err := config.Open("/etc/ugreen-nas-control/config.json"); err == nil {
+		if m := store.Get().FanMap; len(m) > 0 {
+			j, _ := json.Marshal(m)
+			d.FanMap = string(j)
+		}
+	}
 	d.Probe = probe(r, true)
-	if chip, closeFn, err := openChip(); err != nil {
+	if sensors.IsCS201x(d.Model) {
+		r := readCS201x()
+		d.CS201x = &r
+	} else if chip, closeFn, err := openChip(); err != nil {
 		d.Chip = err.Error()
 	} else {
 		defer closeFn()

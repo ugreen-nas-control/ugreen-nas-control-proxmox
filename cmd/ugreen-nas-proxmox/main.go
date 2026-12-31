@@ -22,6 +22,7 @@ import (
 	"github.com/ugreen-nas-control/ugreen-nas-control-proxmox/internal/history"
 	"github.com/ugreen-nas-control/ugreen-nas-control-proxmox/internal/hw"
 	"github.com/ugreen-nas-control/ugreen-nas-control-proxmox/internal/led"
+	"github.com/ugreen-nas-control/ugreen-nas-control-proxmox/internal/models"
 	"github.com/ugreen-nas-control/ugreen-nas-control-proxmox/internal/mqtt"
 	"github.com/ugreen-nas-control/ugreen-nas-control-proxmox/internal/notify"
 	"github.com/ugreen-nas-control/ugreen-nas-control-proxmox/internal/panel"
@@ -39,22 +40,14 @@ const (
 	controlPath = "/run/ugreen-nas-control-proxmox.control.json"
 )
 
-// controlHeaders are the models whose fan header is confirmed on hardware with this program: the DXP2800 drives its case
-// fan on header 3 (fan test on a DXP2800 with Proxmox Backup Server). Other models stay with the chip's automatic mode.
 // updateDir keeps a downloaded package until it is installed.
 const updateDir = "/var/lib/ugreen-nas-control-proxmox/update"
 
 // version is set at build time (Makefile, -X main.version=...).
 var version = "dev"
 
-// powerOnModels are the models for which the power-on setting may be written. The same models as the fan control.
+// powerOnModels are the models for which the power-on setting may be written.
 var powerOnModels = map[string]bool{"DXP2800": true}
-
-var controlHeaders = map[string]int{"DXP2800": 3}
-
-// ledModels are the models whose LED controller was read on hardware with this program (chip identity 0xc5b2 at 0x3a on the SMBus
-// I801): the DXP2800 has power, network and two bay LEDs. Writing starts only when it is switched on on the page.
-var ledModels = map[string][]string{"DXP2800": {"power", "netdev", "disk1", "disk2"}}
 
 // real is the machine: the reader, the probe made once at start and, with -monitor, the open chip.
 type real struct {
@@ -63,19 +56,23 @@ type real struct {
 	chip  *sensors.Chip
 	disks *diskCache
 	extra *poolJobCache // ZFS pools and Proxmox tasks, for the LEDs and MQTT
-	ctrl  *control.Controller
+	ctrl  *control.Group
 	leds  *led.Manager
 	mem   []sensors.Dimm
 
 	powerErr *powerErrors
 	panel    *panelCache
+	cs       *csCache // the DXP2800 GT
 }
 
-// bayCounts are the bays of the models the case drawings know; other machines show as many bays as SATA disks.
-var bayCounts = map[string]int{"DXP2800": 2}
+// bayCount is the number of bays of a model this service knows; 0 lets the page show as many bays as SATA disks.
+func bayCount(model string) int {
+	m, _ := models.LED(model)
+	return m.Bays
+}
 
 func (r real) Hardware() *sensors.Hardware {
-	h := sensors.BuildHardware(r.Model(), r.disks.Get(), r.ATABays(), bayCounts[r.Model()], r.NetPorts(), r.mem)
+	h := sensors.BuildHardware(r.Model(), r.disks.Get(), r.ATABays(), bayCount(r.Model()), r.NetPorts(), r.mem)
 	h.CPU, h.Threads = r.CPUInfo()
 	r.FillTemps(&h)
 	return &h
@@ -147,10 +144,17 @@ func (r real) PowerOn() *sensors.PowerOn {
 
 func (r real) Panel() *panel.Buttons { return r.panel.Get() }
 
+func (r real) CS201x() *sensors.CS201x { return r.cs.Get() }
+
 func fileLock() (func(), error) { return hw.Lock(lockPath) }
 
 func probe(r sensors.Reader, superio bool) sensors.Probe {
 	p := sensors.Probe{LED: r.ProbeLED()}
+	// The DXP2800 GT has neither the LED controller on the SMBus nor an IT8613E: its CS201x is read on its own.
+	if sensors.IsCS201x(r.Model()) {
+		p.LED.Error = "the LEDs of this model are on the CS201x, not on the SMBus"
+		return p
+	}
 	if !superio {
 		return p
 	}
@@ -171,6 +175,9 @@ func probe(r sensors.Reader, superio bool) sensors.Probe {
 }
 
 func openChip() (*sensors.Chip, func(), error) {
+	if m := sensors.System().Model(); sensors.IsCS201x(m) {
+		return nil, nil, fmt.Errorf("the %s has a CS201x, not an IT8613E: it is only read", m)
+	}
 	ports, err := hw.OpenPorts("/dev/port")
 	if err != nil {
 		return nil, nil, err
@@ -195,6 +202,7 @@ func main() {
 	monitor := flag.Bool("monitor", false, "read the IT8613E fan monitor live (read only) and show it on the page")
 	allow := flag.String("allow-host", "", "comma separated extra Host names the page may be reached by")
 	test := flag.Bool("fan-test", false, "one-shot fan test: set one header to a speed for a few seconds, then put the registers back")
+	fanMap := flag.String("fan-map", "", "on a model without known wiring: confirm which header drives which fan, for example 2=cpu,3=case (or none)")
 	restoreOnly := flag.Bool("fan-restore", false, "put back what an interrupted fan test left behind")
 	yes := flag.Bool("yes-write", false, "confirms that -fan-test writes to the fan chip")
 	header := flag.Int("header", 3, "fan header for -fan-test (2, 3 or 4)")
@@ -245,6 +253,9 @@ func main() {
 		log.Fatalf("-listen %s is not localhost and there is no -auth: the page can change fan and LED settings. Use -auth, or -insecure-no-auth if you know what you do", *listen)
 	}
 
+	if *fanMap != "" {
+		os.Exit(setFanMap(*cfgPath, *fanMap, *yes))
+	}
 	if *test || *restoreOnly {
 		os.Exit(runFanTool(*test, *yes, *header, *pct, *secs, *cpuLimit))
 	}
@@ -269,7 +280,7 @@ func main() {
 	} else {
 		r := sensors.System()
 		pr := probe(r, *superio)
-		if _, ok := ledModels[r.Model()]; ok && !*once {
+		if _, ok := models.LED(r.Model()); ok && !*once {
 			pr.LED = sensors.RetryLED(pr.LED, r.ProbeLED, time.Sleep, 2*time.Second, 8, log.Printf)
 		}
 		rl := real{Reader: r, probe: pr, disks: &diskCache{r: r}, mem: r.Memory()}
@@ -278,7 +289,10 @@ func main() {
 		rl.extra = &poolJobCache{platform: r.Platform(), run: runTool}
 		rl.extra.Start(ctx, 30*time.Second)
 		extra = rl.extra
-		if *monitor && !*once { // a probe run never takes the fan over
+		if *monitor && !*once && sensors.IsCS201x(rl.Model()) {
+			rl.cs = &csCache{}
+			log.Printf("%s: the fans and LEDs are on a CS201x; it is read only", rl.Model())
+		} else if *monitor && !*once { // a probe run never takes the fan over
 			chip, _, err := openChip()
 			if err != nil {
 				log.Printf("fan monitor not available: %v", err)
@@ -288,29 +302,30 @@ func main() {
 				if powerOnModels[rl.Model()] {
 					go keepPowerOn(ctx, chip, store, rl.powerErr)
 				}
-				if n, ok := controlHeaders[rl.Model()]; ok {
-					h, _ := sensors.HeaderByNumber(n)
-					if err := regstate.Restore(chip, controlPath); err == nil {
-						log.Printf("restored the fan header left by an earlier run")
-					} else if err != regstate.ErrNothing {
-						log.Printf("could not restore the earlier fan state: %v", err)
+				if fm, ok := models.Fan(rl.Model()); ok {
+					restoreHeaders(chip)
+					wiring := fm.Wiring(store.Get().FanMap)
+					if len(wiring) == 0 {
+						log.Printf("the wiring of the fans of a %s is not known: no fan control until it is confirmed with -fan-test and -fan-map", rl.Model())
+					} else {
+						in := liveInputs{r: r, disks: rl.disks, skip: func() ([]string, int) { c := store.Get(); return c.ExcludeDisks, c.NVMeOffset }}
+						rl.ctrl = newFanGroup(chip, wiring, in, func() float64 { return store.Get().Limits.Disk })
+						ctrlDone = make(chan struct{})
+						go func() {
+							defer close(ctrlDone)
+							rl.ctrl.Run(ctx, func() control.Settings {
+								c := store.Get()
+								return control.Settings{Enabled: c.Control, Mode: c.Mode, MinPct: c.MinPct, Curve: c.Curve(), Limits: c.Limits, Deadband: c.Deadband, Quiet: c.Quiet}
+							}, 2*time.Second)
+						}()
+						log.Printf("fan control available for %s (headers %v); it is %s", rl.Model(), models.Headers(wiring), map[bool]string{true: "ON", false: "off"}[store.Get().Control])
 					}
-					rl.ctrl = control.New(chip, h, 25, controlPath, liveInputs{r: r, disks: rl.disks, skip: func() ([]string, int) { c := store.Get(); return c.ExcludeDisks, c.NVMeOffset }}, log.Printf)
-					ctrlDone = make(chan struct{})
-					go func() {
-						defer close(ctrlDone)
-						rl.ctrl.Run(ctx, func() control.Settings {
-							c := store.Get()
-							return control.Settings{Enabled: c.Control, Mode: c.Mode, MinPct: c.MinPct, Curve: c.Curve(), Limits: c.Limits, Deadband: c.Deadband, Quiet: c.Quiet}
-						}, 2*time.Second)
-					}()
-					log.Printf("fan control available for %s (header %d); it is %s", rl.Model(), n, map[bool]string{true: "ON", false: "off"}[store.Get().Control])
 				}
 			}
 		}
 		if !*once {
-			if names, ok := ledModels[rl.Model()]; ok && rl.probe.LED.Match {
-				if mgr, sig, err := startLEDs(ctx, r, rl, names, store); err != nil {
+			if lm, ok := models.LED(rl.Model()); ok && rl.probe.LED.Match {
+				if mgr, sig, err := startLEDs(ctx, r, rl, lm, store); err != nil {
 					log.Printf("LED control not available: %v", err)
 				} else {
 					rl.leds, ledShutdown = mgr, sig
@@ -422,7 +437,7 @@ func runFanTool(test, yes bool, header, pct, secs int, cpuLimit float64) int {
 	defer closeFn()
 	if !test {
 		done := false
-		for _, p := range []string{restorePath, controlPath} {
+		for _, p := range statePaths() {
 			err := regstate.Restore(chip, p)
 			if err == regstate.ErrNothing {
 				continue
@@ -514,7 +529,7 @@ func systemGoingDown() bool {
 }
 
 // startLEDs runs the LED manager; the second result signals the shutdown on the power LED once the service stops.
-func startLEDs(ctx context.Context, r sensors.Reader, rl real, names []string, store *config.Store) (*led.Manager, func(), error) {
+func startLEDs(ctx context.Context, r sensors.Reader, rl real, lm models.LEDModel, store *config.Store) (*led.Manager, func(), error) {
 	dev := r.I801Bus()
 	if dev == "" {
 		return nil, nil, fmt.Errorf("no SMBus I801 adapter")
@@ -524,8 +539,12 @@ func startLEDs(ctx context.Context, r sensors.Reader, rl real, names []string, s
 		return nil, nil, err
 	}
 	idxFirst := led.IdxFirstFor(r.Model(), r.SystemVersion())
-	mgr := led.NewManager(led.NewController(bus, idxFirst), names, func() (func(), error) { return hw.Lock(ledLockPath) })
-	in := ledInputs{r: r, disks: rl.disks, extra: rl.extra, n: 2}
+	ctl := led.NewController(bus, idxFirst)
+	if !lm.IdxFrame {
+		ctl.Only()
+	}
+	mgr := led.NewManager(ctl, lm.LEDNames(), func() (func(), error) { return hw.Lock(ledLockPath) })
+	in := ledInputs{r: r, disks: rl.disks, extra: rl.extra, n: lm.Bays}
 	go func() {
 		// the bus stays open until the process ends: the shutdown signal is written after this loop
 		t := time.NewTicker(3 * time.Second)

@@ -50,17 +50,22 @@ type Settings struct {
 
 // Status is what the page shows.
 type Status struct {
-	Enabled    bool   `json:"enabled"`
-	Active     bool   `json:"active"`           // the header is held in manual mode by this program
-	Header     int    `json:"header,omitempty"` // the fan header this controller drives
-	TargetPct  *int   `json:"target_pct,omitempty"`
-	AppliedPct *int   `json:"applied_pct,omitempty"`
-	Reason     string `json:"reason,omitempty"`
-	Stalled    bool   `json:"stalled"`
+	Enabled bool `json:"enabled"`
+	Active  bool `json:"active"`           // the header is held in manual mode by this program
+	Header  int  `json:"header,omitempty"` // the fan header this controller drives
+	// Role and Fans are set by a Group: the role of the fan, and the status of every fan.
+	Role       string   `json:"role,omitempty"`
+	Fans       []Status `json:"fans,omitempty"`
+	TargetPct  *int     `json:"target_pct,omitempty"`
+	AppliedPct *int     `json:"applied_pct,omitempty"`
+	Reason     string   `json:"reason,omitempty"`
+	Stalled    bool     `json:"stalled"`
 	// Quiet says that a quiet window covers now; QuietPct is its cap.
-	Quiet    bool   `json:"quiet,omitempty"`
-	QuietPct *int   `json:"quiet_pct,omitempty"`
-	Error    string `json:"error,omitempty"`
+	// AutoReturns counts the times the chip went back to its automatic mode while this program held the header.
+	AutoReturns int    `json:"auto_returns,omitempty"`
+	Quiet       bool   `json:"quiet,omitempty"`
+	QuietPct    *int   `json:"quiet_pct,omitempty"`
+	Error       string `json:"error,omitempty"`
 }
 
 // Controller drives one header.
@@ -131,8 +136,15 @@ func (c *Controller) Step(s Settings) {
 		return
 	}
 	c.st.Stalled = false
+	rewrite := false
 	if !c.active {
 		if err := c.takeover(); err != nil {
+			c.fail(err)
+			return
+		}
+	} else {
+		var err error
+		if rewrite, err = c.retake(); err != nil {
 			c.fail(err)
 			return
 		}
@@ -160,7 +172,7 @@ func (c *Controller) Step(s Settings) {
 		}
 	}
 	applied := Smooth(c.current, target)
-	if applied != c.current {
+	if applied != c.current || rewrite {
 		if err := c.chip.Write(c.h.Duty, pctToDuty(applied)); err != nil {
 			c.fail(err)
 			return
@@ -189,6 +201,24 @@ func (c *Controller) checkStall(pct int) {
 	c.releaseLocked("the fan stalled")
 	c.blocked = c.now().Add(Retry)
 	c.st.Stalled = true
+}
+
+// retake switches the header to manual again when the chip went back to its automatic mode while this program held it
+// (the Unraid plugin logs the same on the IT8613E since 6.1.0). The duty is then written again, even if it did not change.
+func (c *Controller) retake() (bool, error) {
+	ctrl, err := c.chip.Read(c.h.Ctrl)
+	if err != nil {
+		return false, err
+	}
+	if ctrl&sensors.AutoBit == 0 {
+		return false, nil
+	}
+	if err := c.chip.Write(c.h.Ctrl, ctrl&^sensors.AutoBit); err != nil {
+		return false, err
+	}
+	c.st.AutoReturns++
+	c.logf("fan header %d went back to the chip's automatic mode while it was controlled (control 0x%02x), taken over again (%d times so far)", c.h.N, ctrl, c.st.AutoReturns)
+	return true, nil
 }
 
 // takeover keeps the header's current state, then switches it to manual. The state is written to the file before the

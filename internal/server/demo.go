@@ -59,6 +59,9 @@ func (d Demo) LEDs() sensors.LEDs {
 }
 
 func (d Demo) Probe() sensors.Probe {
+	if sensors.IsCS201x(d.Model()) {
+		return sensors.Probe{LED: sensors.LEDProbe{Addr: "0x3a", Error: "the LEDs of this model are on the CS201x, not on the SMBus"}}
+	}
 	return sensors.Probe{
 		LED:     sensors.LEDProbe{Bus: "i2c-0", Addr: "0x3a", ChipID: "0xc5b2", Match: true},
 		SuperIO: sensors.SuperIOProbe{Checked: true, Port: "0x2e", ChipID: "0x8613", Chip: "IT8613E"},
@@ -66,6 +69,9 @@ func (d Demo) Probe() sensors.Probe {
 }
 
 func (d Demo) Monitor() *sensors.Monitor {
+	if sensors.IsCS201x(d.Model()) {
+		return nil
+	}
 	auto, manual := true, false
 	pct := func(v float64) *int { i := int(v); return &i }
 	return &sensors.Monitor{Base: "0x0a30", VendorOK: true, Fans: []sensors.FanReading{
@@ -79,12 +85,18 @@ func (d Demo) Monitor() *sensors.Monitor {
 
 // Watchdog is the BIOS timer of a DXP6800 Pro as the Unraid plugin recorded it.
 func (d Demo) Watchdog() *sensors.Watchdog {
+	if sensors.IsCS201x(d.Model()) {
+		return nil
+	}
 	w := sensors.DecodeWatchdog(0x00, 0x80, 0xb4, 0x00)
 	return &w
 }
 
 // PowerOn is a DXP6800 Pro after the BIOS reset it to stay off.
 func (d Demo) PowerOn() *sensors.PowerOn {
+	if sensors.IsCS201x(d.Model()) {
+		return nil
+	}
 	f2, f4 := byte(0x00), byte(0x60)
 	if d.Store != nil {
 		if m := d.Store.Get().PowerOn; m != "" {
@@ -102,7 +114,24 @@ func (d Demo) Panel() *panel.Buttons {
 	return &panel.Buttons{Power: &no, Reset: &no, Raw: "power=0x00000000 reset=0x00000002"}
 }
 
+// CS201x is the controller of a DXP2800 GT with the fan speeds an Unraid tester saw at 25 percent.
+func (d Demo) CS201x() *sensors.CS201x {
+	if !sensors.IsCS201x(d.Model()) {
+		return nil
+	}
+	cpu, board := 46, 38
+	r := &sensors.CS201x{ChipID: "0x2011", HostEC: "active", Base: "0x0a20", CPUC: &cpu, BoardC: &board,
+		Fans: []sensors.CS201xFan{{Name: "cpu", Enabled: 1, DutyPct: 25, RPM: 1834}, {Name: "system", Enabled: 1, DutyPct: 25, RPM: 603}}}
+	for _, n := range []string{"power", "netdev", "disk1", "disk2"} {
+		r.LEDs = append(r.LEDs, sensors.CS201xLED{Name: n, Mode: "on", Brightness: 255, Color: "#ffffff"})
+	}
+	return r
+}
+
 func (d Demo) Control() *control.Status {
+	if sensors.IsCS201x(d.Model()) {
+		return nil
+	}
 	t, a := 34, 34
 	st := &control.Status{Enabled: true, Active: true, Header: 3, TargetPct: &t, AppliedPct: &a, Reason: "curve follows the CPU"}
 	if d.Store != nil {
@@ -120,13 +149,11 @@ func (d Demo) Control() *control.Status {
 
 var demoIdent sync.Map // bay LED to the moment its identify blink ends
 
-// bayLEDs are the names of the LEDs of the present bays of the model.
+// bayLEDs are the names of the bay LEDs of the model, as the service names them: an empty bay has one too, it is off.
 func (d Demo) bayLEDs() []string {
 	var out []string
 	for _, b := range d.Hardware().Bays {
-		if b.Present {
-			out = append(out, fmt.Sprintf("disk%d", b.Bay))
-		}
+		out = append(out, fmt.Sprintf("disk%d", b.Bay))
 	}
 	return out
 }
@@ -203,7 +230,7 @@ func (d Demo) LED() *led.Status {
 		names = append(names, d.bayLEDs()...)
 	}
 	looks, night := led.Looks(names, cfg.LEDSettings(), d.inputs())
-	st := &led.Status{Enabled: true, Mode: cfg.LED.Mode, Night: night, Looks: map[string]string{}, Identify: map[string]int{}}
+	st := &led.Status{Enabled: true, Mode: cfg.LED.Mode, Night: night, Looks: map[string]string{}, Identify: map[string]int{}, Names: names}
 	for n, l := range looks {
 		st.Looks[n] = l.String()
 	}

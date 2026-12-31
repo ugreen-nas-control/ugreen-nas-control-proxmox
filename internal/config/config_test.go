@@ -204,3 +204,17 @@ func TestNVMeOffsetValidate(t *testing.T) {
 		}
 	}
 }
+
+func TestFanMapOnlyFromTheCommandLine(t *testing.T) {
+	stored, sent := Default(), Default()
+	stored.FanMap = map[string]string{"3": "case"}
+	sent.FanMap = map[string]string{"2": "cpu"}
+	if got := sent.KeepSecrets(stored).FanMap; got["3"] != "case" || len(got) != 1 {
+		t.Errorf("the page cannot change the wiring: %v", got)
+	}
+	bad := Default()
+	bad.FanMap = map[string]string{"1": "case"}
+	if bad.Validate() == nil {
+		t.Error("header 1 is not controlled")
+	}
+}

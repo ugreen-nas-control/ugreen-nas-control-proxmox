@@ -61,6 +61,7 @@ type Status struct {
 	Watchdog *sensors.Watchdog `json:"watchdog,omitempty"`
 	PowerOn  *sensors.PowerOn  `json:"power_on,omitempty"`
 	Panel    *panel.Buttons    `json:"panel,omitempty"`
+	CS201x   *sensors.CS201x   `json:"cs201x,omitempty"`
 	Control  *control.Status   `json:"control,omitempty"`
 	LEDState *led.Status       `json:"led,omitempty"`
 	Hardware *sensors.Hardware `json:"hardware,omitempty"`
@@ -232,7 +233,7 @@ func snapshot(src Source, c config.Config, demo bool) Status {
 		fd.Reason = "BIOS mode: the plugin does not regulate"
 	}
 	return Status{Time: time.Now().Format(time.RFC3339), Demo: demo, Model: src.Model(), Platform: src.Platform(), CPUC: cpu, Disks: disks,
-		Fans: src.Fans(), LEDs: src.LEDs(), Probe: src.Probe(), Monitor: src.Monitor(), Watchdog: watchdogOf(src), PowerOn: powerOnOf(src), Panel: panelOf(src), Control: src.Control(), LEDState: src.LED(), Hardware: src.Hardware(), Config: c.Public(), Fan: fd, Info: src.Info()}
+		Fans: src.Fans(), LEDs: src.LEDs(), Probe: src.Probe(), Monitor: src.Monitor(), Watchdog: watchdogOf(src), PowerOn: powerOnOf(src), Panel: panelOf(src), CS201x: cs201xOf(src), Control: src.Control(), LEDState: src.LED(), Hardware: src.Hardware(), Config: c.Public(), Fan: fd, Info: src.Info()}
 }
 
 func write(w http.ResponseWriter, code int, v any) {
@@ -301,6 +302,14 @@ func powerOnOf(src Source) *sensors.PowerOn {
 func panelOf(src Source) *panel.Buttons {
 	if w, ok := src.(interface{ Panel() *panel.Buttons }); ok {
 		return w.Panel()
+	}
+	return nil
+}
+
+// cs201xOf is the same for the controller of the DXP2800 GT.
+func cs201xOf(src Source) *sensors.CS201x {
+	if w, ok := src.(interface{ CS201x() *sensors.CS201x }); ok {
+		return w.CS201x()
 	}
 	return nil
 }

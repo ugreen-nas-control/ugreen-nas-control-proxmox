@@ -10,10 +10,20 @@ import (
 
 var ataRe = regexp.MustCompile(`/ata(\d+)/`)
 
-// ATABays maps SATA disks (sda, sdb, ...) to bay numbers: bay n is the disk on the ATA port ataN, as the Unraid plugin assigns bays
-// for the models without a special table (bayPortsLoad in its ledctl). A bay without a disk stays empty and does not move the
-// others up: a disk alone on ata2 is bay 2. The mapping is the plugin's; a bay test with Identify confirms it per model.
+// ATABays maps SATA disks (sda, sdb, ...) to bay numbers. For most models bay n is the disk on the ATA port ataN; the
+// DXP6800 models have a table of their own (bayPorts), as in the Unraid plugin. A bay without a disk stays empty and does
+// not move the others up: a disk alone on ata2 is bay 2. A disk on a port that belongs to no bay (an add-in card) has no
+// bay. The mapping is the plugin's; a bay test with Identify confirms it per model.
 func (r Reader) ATABays() map[string]int {
+	var bay map[int]int // ATA number to bay number, where the model has a table
+	if ports := r.bayPorts(r.Model()); ports != nil {
+		bay = map[int]int{}
+		for i, ata := range ports {
+			if ata > 0 {
+				bay[ata] = i + 1
+			}
+		}
+	}
 	out := map[string]int{}
 	devs, _ := filepath.Glob(filepath.Join(r.Sys, "block", "*"))
 	for _, d := range devs {
@@ -23,6 +33,11 @@ func (r Reader) ATABays() map[string]int {
 		}
 		if m := ataRe.FindStringSubmatch(real); m != nil {
 			n, _ := strconv.Atoi(m[1])
+			if bay != nil {
+				if n = bay[n]; n == 0 {
+					continue
+				}
+			}
 			out[filepath.Base(d)] = n
 		}
 	}

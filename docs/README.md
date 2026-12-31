@@ -12,11 +12,13 @@ One line per file.
 | [fan-test.md](fan-test.md) | the one-shot fan test and its restore |
 | [leds.md](leds.md) | LED control: frames, modes, what is not confirmed |
 | [web-ui.md](web-ui.md) | the web page: design from the Unraid plugin, pages, vendored files, data for the drawings |
+| [languages.md](languages.md) | the languages of the page: how the translation works, how to add a text or a language |
 | [mqtt.md](mqtt.md) | MQTT: Zustand an einen Broker senden, Einstellungen, Themen, was noch fehlt |
 | [watchdog.md](watchdog.md) | the IT8613E hardware watchdog: what the page shows, states, what is not done |
 | [power-on.md](power-on.md) | power on after AC loss: what the page shows, registers, what is not done |
 | [panel.md](panel.md) | the front-panel buttons: what the page shows, registers, what is not done |
 | [diagnostics.md](diagnostics.md) | `-diag`: the block to paste into a bug report, what it reads |
+| [cs201x.md](cs201x.md) | DXP2800 GT: fans and LEDs on the CS201x, what is read, what is not done |
 | [notifications.md](notifications.md) | messages to Proxmox as a mail to root: events, requirements, what is not confirmed |
 | [gui.md](gui.md) | the page inside the Backup Server web interface: entry, login, removal |
 | [architecture.md](architecture.md) | how the parts talk, decisions |
