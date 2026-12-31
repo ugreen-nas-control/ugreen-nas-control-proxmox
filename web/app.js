@@ -14,13 +14,16 @@ const VIEWS = [
 const MODES = [['bios', 'BIOS', 'bios', 'Feste Werte, keine Regelung'], ['quiet', 'Leise', 'leaf', 'Zurückhaltend, ab 20 %'], ['standard', 'Standard', 'gauge', 'Ausgewogen, ab 25 %'],
   ['performance', 'Leistung', 'flame', 'Kühler, lauter, ab 35 %'], ['full', 'Volle Drehzahl', 'max', 'Immer 100 %'], ['custom', 'Eigene Kurve', 'pen', 'Deine eigenen Kurven']];
 const PRESETS = { quiet: [[40, 20], [50, 30], [60, 55], [70, 100]], standard: [[40, 25], [50, 40], [60, 65], [70, 100]], performance: [[40, 35], [50, 55], [60, 80], [70, 100]], full: [[0, 100], [100, 100]] };
-const LEDS = [['power', 'Power-LED'], ['netdev', 'Netzwerk-LED'], ['disk1', 'Schacht 1'], ['disk2', 'Schacht 2']];
+// The LEDs of the model, as the service names them; two bays until it has said otherwise.
+let LEDS = [['power', 'Power-LED'], ['netdev', 'Netzwerk-LED'], ['disk1', 'Schacht 1'], ['disk2', 'Schacht 2']];
+const ledLabel = (n) => (n === 'power' ? 'Power-LED' : n === 'netdev' ? 'Netzwerk-LED' : 'Schacht ' + n.slice(4));
 const EFFECTS = [['static', 'Statisch', 'bulb', 'Einfarbig'], ['breath', 'Atmen', 'activity', 'Sanft auf- und abblenden'], ['blink', 'Blinken', 'bell', 'Gleichmäßig an und aus'], ['off', 'Aus', 'power', 'LEDs ausschalten']];
 const SPEEDS = [[10, '10 Mbit/s'], [100, '100 Mbit/s'], [1000, '1 Gbit/s'], [2500, '2,5 Gbit/s'], [5000, '5 Gbit/s'], [10000, '10 Gbit/s']];
 const SPEED_DEFAULT = { 10: '#ff3b30', 100: '#ffffff', 1000: '#ffa000', 2500: '#00c853', 5000: '#00c8c8', 10000: '#ffffff' };
 // The steps the page offers per model: the DXP2800 has a 2.5 Gbit/s port, nothing faster.
 const SPEED_SHOWN = { DXP2800: [1000, 2500] };
 const LED_DEFAULT = { power: '#ffffff', netdev: '#2f7fd1', disk1: '#2e9d4f', disk2: '#2e9d4f' };
+const ledDefault = (k) => LED_DEFAULT[k] || '#2e9d4f'; // the other bays like the first ones
 // Models whose rear and inside drawings are known.
 const PLATFORMS = { pbs: ['PBS', 'Proxmox Backup Server', 'PBS'], pve: ['PVE', 'Proxmox Virtual Environment', 'PVE'], proxmox: ['Proxmox', 'Proxmox VE und Backup Server', 'PX'] };
 
@@ -688,7 +691,7 @@ function updateFans(s) {
 }
 
 const hexOk = (v) => /^#[0-9a-fA-F]{6}$/.test(v);
-const ledOf = (k) => cfg.led.manual[k] || (cfg.led.manual[k] = { color: LED_DEFAULT[k], effect: 'static' });
+const ledOf = (k) => cfg.led.manual[k] || (cfg.led.manual[k] = { color: ledDefault(k), effect: 'static' });
 const bayNames = () => LEDS.filter(([k]) => k.startsWith('disk'));
 
 function colorRow(label, keys, icon) {
@@ -846,6 +849,8 @@ function updateLeds(s) {
   now.textContent = mbit ? `Aktuelle Verbindung: ${speedName(mbit)}.` : 'Die Verbindungsgeschwindigkeit ist gerade nicht lesbar.';
   if (!dirty.mqtt && built.mqtt !== JSON.stringify(cfg.mqtt)) { built.mqtt = JSON.stringify(cfg.mqtt); buildMqttForm(); }
   if (!dirty.notify && built.notify !== JSON.stringify(cfg.notify)) { built.notify = JSON.stringify(cfg.notify); buildNotifyForm(); }
+  const names = (s.led && s.led.names) || [];
+  if (names.length && names.join() !== LEDS.map(([k]) => k).join()) { LEDS = names.map((n) => [n, ledLabel(n)]); built.led = ''; }
   if (!dirty.led && built.led !== JSON.stringify(cfg.led)) { built.led = JSON.stringify(cfg.led); buildLedForm(); }
   else paintPreview();
 }
@@ -1327,7 +1332,7 @@ function bindEvents() {
   });
   $('led-body').addEventListener('click', (e) => {
     const r = e.target.closest('[data-reset]'), f = e.target.closest('[data-fx]'), g = e.target.closest('[data-mode-go]');
-    if (r) { const keys = r.dataset.reset.split(','); for (const k of keys) { ledOf(k).color = LED_DEFAULT[k]; } dirty.led = true; built.led = ''; buildLedForm(); }
+    if (r) { const keys = r.dataset.reset.split(','); for (const k of keys) { ledOf(k).color = ledDefault(k); } dirty.led = true; built.led = ''; buildLedForm(); }
     if (f) { for (const k of f.dataset.keys.split(',')) ledOf(k).effect = f.dataset.fx; dirty.led = true; built.led = ''; buildLedForm(); }
     if (g) { cfg.led.mode = g.dataset.modeGo; dirty.led = true; built.led = ''; buildLedForm(); }
   });
@@ -1335,7 +1340,7 @@ function bindEvents() {
   $('speed-on').onchange = (e) => { speedCfg().enabled = e.target.checked; dirty.led = true; built.led = ''; buildLedForm(); };
   $('reset-led').onclick = () => {
     if (!confirm('Alle LEDs auf die Standardfarben, 80 % Helligkeit und „Statisch“ zurücksetzen?')) return;
-    for (const [k] of LEDS) cfg.led.manual[k] = { color: LED_DEFAULT[k], effect: 'static' };
+    for (const [k] of LEDS) cfg.led.manual[k] = { color: ledDefault(k), effect: 'static' };
     cfg.led.speed = { enabled: false, colors: {} }; cfg.led.brightness = 80; dirty.led = true; built.led = ''; buildLedForm();
   };
   $('sd-on').onchange = (e) => { shutdownCfg().enabled = e.target.checked; touch(); };

@@ -149,13 +149,11 @@ func (d Demo) Control() *control.Status {
 
 var demoIdent sync.Map // bay LED to the moment its identify blink ends
 
-// bayLEDs are the names of the LEDs of the present bays of the model.
+// bayLEDs are the names of the bay LEDs of the model, as the service names them: an empty bay has one too, it is off.
 func (d Demo) bayLEDs() []string {
 	var out []string
 	for _, b := range d.Hardware().Bays {
-		if b.Present {
-			out = append(out, fmt.Sprintf("disk%d", b.Bay))
-		}
+		out = append(out, fmt.Sprintf("disk%d", b.Bay))
 	}
 	return out
 }
@@ -232,7 +230,7 @@ func (d Demo) LED() *led.Status {
 		names = append(names, d.bayLEDs()...)
 	}
 	looks, night := led.Looks(names, cfg.LEDSettings(), d.inputs())
-	st := &led.Status{Enabled: true, Mode: cfg.LED.Mode, Night: night, Looks: map[string]string{}, Identify: map[string]int{}}
+	st := &led.Status{Enabled: true, Mode: cfg.LED.Mode, Night: night, Looks: map[string]string{}, Identify: map[string]int{}, Names: names}
 	for n, l := range looks {
 		st.Looks[n] = l.String()
 	}
