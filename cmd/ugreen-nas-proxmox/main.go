@@ -22,6 +22,7 @@ import (
 	"github.com/ugreen-nas-control/ugreen-nas-control-proxmox/internal/history"
 	"github.com/ugreen-nas-control/ugreen-nas-control-proxmox/internal/hw"
 	"github.com/ugreen-nas-control/ugreen-nas-control-proxmox/internal/led"
+	"github.com/ugreen-nas-control/ugreen-nas-control-proxmox/internal/models"
 	"github.com/ugreen-nas-control/ugreen-nas-control-proxmox/internal/mqtt"
 	"github.com/ugreen-nas-control/ugreen-nas-control-proxmox/internal/notify"
 	"github.com/ugreen-nas-control/ugreen-nas-control-proxmox/internal/panel"
@@ -52,10 +53,6 @@ var powerOnModels = map[string]bool{"DXP2800": true}
 
 var controlHeaders = map[string]int{"DXP2800": 3}
 
-// ledModels are the models whose LED controller was read on hardware with this program (chip identity 0xc5b2 at 0x3a on the SMBus
-// I801): the DXP2800 has power, network and two bay LEDs. Writing starts only when it is switched on on the page.
-var ledModels = map[string][]string{"DXP2800": {"power", "netdev", "disk1", "disk2"}}
-
 // real is the machine: the reader, the probe made once at start and, with -monitor, the open chip.
 type real struct {
 	sensors.Reader
@@ -72,11 +69,14 @@ type real struct {
 	cs       *csCache // the DXP2800 GT
 }
 
-// bayCounts are the bays of the models the case drawings know; other machines show as many bays as SATA disks.
-var bayCounts = map[string]int{"DXP2800": 2, "DXP6800 Pro": 6, "DXP6800 Plus": 6, "DXP6800+": 6}
+// bayCount is the number of bays of a model this service knows; 0 lets the page show as many bays as SATA disks.
+func bayCount(model string) int {
+	m, _ := models.LED(model)
+	return m.Bays
+}
 
 func (r real) Hardware() *sensors.Hardware {
-	h := sensors.BuildHardware(r.Model(), r.disks.Get(), r.ATABays(), bayCounts[r.Model()], r.NetPorts(), r.mem)
+	h := sensors.BuildHardware(r.Model(), r.disks.Get(), r.ATABays(), bayCount(r.Model()), r.NetPorts(), r.mem)
 	h.CPU, h.Threads = r.CPUInfo()
 	r.FillTemps(&h)
 	return &h
@@ -280,7 +280,7 @@ func main() {
 	} else {
 		r := sensors.System()
 		pr := probe(r, *superio)
-		if _, ok := ledModels[r.Model()]; ok && !*once {
+		if _, ok := models.LED(r.Model()); ok && !*once {
 			pr.LED = sensors.RetryLED(pr.LED, r.ProbeLED, time.Sleep, 2*time.Second, 8, log.Printf)
 		}
 		rl := real{Reader: r, probe: pr, disks: &diskCache{r: r}, mem: r.Memory()}
@@ -323,8 +323,8 @@ func main() {
 			}
 		}
 		if !*once {
-			if names, ok := ledModels[rl.Model()]; ok && rl.probe.LED.Match {
-				if mgr, sig, err := startLEDs(ctx, r, rl, names, store); err != nil {
+			if lm, ok := models.LED(rl.Model()); ok && rl.probe.LED.Match {
+				if mgr, sig, err := startLEDs(ctx, r, rl, lm, store); err != nil {
 					log.Printf("LED control not available: %v", err)
 				} else {
 					rl.leds, ledShutdown = mgr, sig
@@ -528,7 +528,7 @@ func systemGoingDown() bool {
 }
 
 // startLEDs runs the LED manager; the second result signals the shutdown on the power LED once the service stops.
-func startLEDs(ctx context.Context, r sensors.Reader, rl real, names []string, store *config.Store) (*led.Manager, func(), error) {
+func startLEDs(ctx context.Context, r sensors.Reader, rl real, lm models.LEDModel, store *config.Store) (*led.Manager, func(), error) {
 	dev := r.I801Bus()
 	if dev == "" {
 		return nil, nil, fmt.Errorf("no SMBus I801 adapter")
@@ -538,8 +538,12 @@ func startLEDs(ctx context.Context, r sensors.Reader, rl real, names []string, s
 		return nil, nil, err
 	}
 	idxFirst := led.IdxFirstFor(r.Model(), r.SystemVersion())
-	mgr := led.NewManager(led.NewController(bus, idxFirst), names, func() (func(), error) { return hw.Lock(ledLockPath) })
-	in := ledInputs{r: r, disks: rl.disks, extra: rl.extra, n: 2}
+	ctl := led.NewController(bus, idxFirst)
+	if !lm.IdxFrame {
+		ctl.Only()
+	}
+	mgr := led.NewManager(ctl, lm.LEDNames(), func() (func(), error) { return hw.Lock(ledLockPath) })
+	in := ledInputs{r: r, disks: rl.disks, extra: rl.extra, n: lm.Bays}
 	go func() {
 		// the bus stays open until the process ends: the shutdown signal is written after this loop
 		t := time.NewTicker(3 * time.Second)

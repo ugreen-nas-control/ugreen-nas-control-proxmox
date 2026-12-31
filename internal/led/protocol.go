@@ -96,6 +96,12 @@ func NewController(io IO, idxFirst bool) *Controller {
 	return &Controller{io: io, frames: f, sleep: time.Sleep}
 }
 
+// Only drops the second frame: most models answer the DX/DXP frame alone and are never sent the other one.
+func (c *Controller) Only() *Controller {
+	c.frames = []frame{frameLegacy}
+	return c
+}
+
 // IdxFirstFor follows miskcoo's rule for the DXP2800: "EM_" in the DMI system version means the legacy frame first, any other
 // readable version the SMBus block frame; unreadable or placeholder versions keep the legacy frame first.
 func IdxFirstFor(product, version string) bool {

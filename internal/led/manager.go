@@ -136,7 +136,8 @@ type Status struct {
 	Enabled bool              `json:"enabled"`
 	Mode    string            `json:"mode"`
 	Night   bool              `json:"night"`
-	Looks   map[string]string `json:"looks"` // LED name to "#rrggbb effect"
+	Looks   map[string]string `json:"looks"`           // LED name to "#rrggbb effect"
+	Names   []string          `json:"names,omitempty"` // the LEDs of the model in register order
 	// Identify is the bays that blink white right now and the seconds that are left.
 	Identify map[string]int `json:"identify,omitempty"`
 	Error    string         `json:"error,omitempty"`
@@ -196,6 +197,7 @@ func (m *Manager) Status() Status {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	st := m.st
+	st.Names = append([]string(nil), m.names...)
 	st.Looks = map[string]string{}
 	for k, v := range m.st.Looks {
 		st.Looks[k] = v
