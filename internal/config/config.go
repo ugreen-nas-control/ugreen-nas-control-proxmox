@@ -13,6 +13,7 @@ import (
 
 	"github.com/ugreen-nas-control/ugreen-nas-control-proxmox/internal/curve"
 	"github.com/ugreen-nas-control/ugreen-nas-control-proxmox/internal/led"
+	"github.com/ugreen-nas-control/ugreen-nas-control-proxmox/internal/models"
 	"github.com/ugreen-nas-control/ugreen-nas-control-proxmox/internal/mqtt"
 	"github.com/ugreen-nas-control/ugreen-nas-control-proxmox/internal/notify"
 )
@@ -41,7 +42,10 @@ type Config struct {
 	// PowerOn is what the box does after a power loss: "" leaves the board alone, otherwise on, off or last. The BIOS
 	// resets the board at every start, so the service writes it again when it differs.
 	PowerOn string `json:"power_on"`
-	LED     LED    `json:"led"`
+	// FanMap is the wiring the user confirmed on a model whose wiring is not known: header number to "cpu" or "case"
+	// (-fan-map). Empty: no fan control on such a model.
+	FanMap map[string]string `json:"fan_map,omitempty"`
+	LED    LED               `json:"led"`
 	// Notify sends messages to Proxmox (a mail to root, which its notification system picks up).
 	Notify notify.Settings `json:"notify"`
 	// MQTT publishes the state to a broker, for displays and Home Assistant.
@@ -113,6 +117,8 @@ func (c Config) Public() Config {
 
 // KeepSecrets takes the secrets that the page does not send from the stored config: an empty MQTT password means "unchanged".
 func (c Config) KeepSecrets(stored Config) Config {
+	// The fan wiring is confirmed on the command line, on the box, never by the page.
+	c.FanMap = stored.FanMap
 	if c.MQTT.Pass == "" {
 		c.MQTT.Pass = stored.MQTT.Pass
 	}
@@ -236,6 +242,9 @@ func (c Config) Validate() error {
 		if k == "" || len(k) > 128 {
 			return errors.New("exclude_disks: a drive key must be 1..128 characters")
 		}
+	}
+	if err := models.CheckMap(c.FanMap); err != nil {
+		return err
 	}
 	switch c.PowerOn {
 	case "", "on", "off", "last":

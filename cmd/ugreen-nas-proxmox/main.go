@@ -40,18 +40,14 @@ const (
 	controlPath = "/run/ugreen-nas-control-proxmox.control.json"
 )
 
-// controlHeaders are the models whose fan header is confirmed on hardware with this program: the DXP2800 drives its case
-// fan on header 3 (fan test on a DXP2800 with Proxmox Backup Server). Other models stay with the chip's automatic mode.
 // updateDir keeps a downloaded package until it is installed.
 const updateDir = "/var/lib/ugreen-nas-control-proxmox/update"
 
 // version is set at build time (Makefile, -X main.version=...).
 var version = "dev"
 
-// powerOnModels are the models for which the power-on setting may be written. The same models as the fan control.
+// powerOnModels are the models for which the power-on setting may be written.
 var powerOnModels = map[string]bool{"DXP2800": true}
-
-var controlHeaders = map[string]int{"DXP2800": 3}
 
 // real is the machine: the reader, the probe made once at start and, with -monitor, the open chip.
 type real struct {
@@ -60,7 +56,7 @@ type real struct {
 	chip  *sensors.Chip
 	disks *diskCache
 	extra *poolJobCache // ZFS pools and Proxmox tasks, for the LEDs and MQTT
-	ctrl  *control.Controller
+	ctrl  *control.Group
 	leds  *led.Manager
 	mem   []sensors.Dimm
 
@@ -206,6 +202,7 @@ func main() {
 	monitor := flag.Bool("monitor", false, "read the IT8613E fan monitor live (read only) and show it on the page")
 	allow := flag.String("allow-host", "", "comma separated extra Host names the page may be reached by")
 	test := flag.Bool("fan-test", false, "one-shot fan test: set one header to a speed for a few seconds, then put the registers back")
+	fanMap := flag.String("fan-map", "", "on a model without known wiring: confirm which header drives which fan, for example 2=cpu,3=case (or none)")
 	restoreOnly := flag.Bool("fan-restore", false, "put back what an interrupted fan test left behind")
 	yes := flag.Bool("yes-write", false, "confirms that -fan-test writes to the fan chip")
 	header := flag.Int("header", 3, "fan header for -fan-test (2, 3 or 4)")
@@ -256,6 +253,9 @@ func main() {
 		log.Fatalf("-listen %s is not localhost and there is no -auth: the page can change fan and LED settings. Use -auth, or -insecure-no-auth if you know what you do", *listen)
 	}
 
+	if *fanMap != "" {
+		os.Exit(setFanMap(*cfgPath, *fanMap, *yes))
+	}
 	if *test || *restoreOnly {
 		os.Exit(runFanTool(*test, *yes, *header, *pct, *secs, *cpuLimit))
 	}
@@ -302,23 +302,24 @@ func main() {
 				if powerOnModels[rl.Model()] {
 					go keepPowerOn(ctx, chip, store, rl.powerErr)
 				}
-				if n, ok := controlHeaders[rl.Model()]; ok {
-					h, _ := sensors.HeaderByNumber(n)
-					if err := regstate.Restore(chip, controlPath); err == nil {
-						log.Printf("restored the fan header left by an earlier run")
-					} else if err != regstate.ErrNothing {
-						log.Printf("could not restore the earlier fan state: %v", err)
+				if fm, ok := models.Fan(rl.Model()); ok {
+					restoreHeaders(chip)
+					wiring := fm.Wiring(store.Get().FanMap)
+					if len(wiring) == 0 {
+						log.Printf("the wiring of the fans of a %s is not known: no fan control until it is confirmed with -fan-test and -fan-map", rl.Model())
+					} else {
+						in := liveInputs{r: r, disks: rl.disks, skip: func() ([]string, int) { c := store.Get(); return c.ExcludeDisks, c.NVMeOffset }}
+						rl.ctrl = newFanGroup(chip, wiring, in, func() float64 { return store.Get().Limits.Disk })
+						ctrlDone = make(chan struct{})
+						go func() {
+							defer close(ctrlDone)
+							rl.ctrl.Run(ctx, func() control.Settings {
+								c := store.Get()
+								return control.Settings{Enabled: c.Control, Mode: c.Mode, MinPct: c.MinPct, Curve: c.Curve(), Limits: c.Limits, Deadband: c.Deadband, Quiet: c.Quiet}
+							}, 2*time.Second)
+						}()
+						log.Printf("fan control available for %s (headers %v); it is %s", rl.Model(), models.Headers(wiring), map[bool]string{true: "ON", false: "off"}[store.Get().Control])
 					}
-					rl.ctrl = control.New(chip, h, 25, controlPath, liveInputs{r: r, disks: rl.disks, skip: func() ([]string, int) { c := store.Get(); return c.ExcludeDisks, c.NVMeOffset }}, log.Printf)
-					ctrlDone = make(chan struct{})
-					go func() {
-						defer close(ctrlDone)
-						rl.ctrl.Run(ctx, func() control.Settings {
-							c := store.Get()
-							return control.Settings{Enabled: c.Control, Mode: c.Mode, MinPct: c.MinPct, Curve: c.Curve(), Limits: c.Limits, Deadband: c.Deadband, Quiet: c.Quiet}
-						}, 2*time.Second)
-					}()
-					log.Printf("fan control available for %s (header %d); it is %s", rl.Model(), n, map[bool]string{true: "ON", false: "off"}[store.Get().Control])
 				}
 			}
 		}
@@ -436,7 +437,7 @@ func runFanTool(test, yes bool, header, pct, secs int, cpuLimit float64) int {
 	defer closeFn()
 	if !test {
 		done := false
-		for _, p := range []string{restorePath, controlPath} {
+		for _, p := range statePaths() {
 			err := regstate.Restore(chip, p)
 			if err == regstate.ErrNothing {
 				continue

@@ -1,9 +1,9 @@
 # Lüfterregler
 
-Der Dienst regelt einen Lüfteranschluss des IT8613E nach der Kurve der Seite. Er folgt dem Daemon des Unraid-Plugins (MIT):
+Der Dienst regelt die Lüfteranschlüsse des IT8613E nach der Kurve der Seite, jeden mit einem eigenen Regler. Er folgt dem Daemon des Unraid-Plugins (MIT):
 
 - **Takt:** alle 2 Sekunden.
-- **Eingang:** die heißere von CPU und heißester Platte (Platten werden im Hintergrund alle 15 Sekunden gelesen, `smartctl -n standby` weckt keine schlafende Platte).
+- **Eingang:** ein Gehäuselüfter folgt der heißeren von CPU und heißester Platte, ein CPU-Lüfter nur der CPU; erreicht eine Platte ihre Grenze, gilt der Notfall auch für ihn (Platten werden im Hintergrund alle 15 Sekunden gelesen, `smartctl -n standby` weckt keine schlafende Platte).
 - **Hoch sofort, runter langsam:** Mehr Leistung gilt sofort, weniger höchstens 2 % pro Takt, damit der Lüfter nicht pendelt.
 - **Untergrenze:** nie unter 25 % (Modellgrenze des DXP2800 im Unraid-Projekt) und nie unter „Niedrigste Drehzahl“ der Seite.
 - **Notfall:** CPU nicht lesbar, CPU- oder Platten-Grenze erreicht ergibt 100 %.
@@ -11,7 +11,7 @@ Der Dienst regelt einen Lüfteranschluss des IT8613E nach der Kurve der Seite. E
 - **Zurück auf Automatik:** Stellt der Chip den Anschluss selbst wieder auf seine Automatik, während der Dienst ihn regelt, übernimmt der Dienst ihn beim nächsten Takt wieder und schreibt die Drehzahl neu. Jedes Mal steht eine Zeile im Journal, und die Zahl steht in `/api/status` (`control.auto_returns`) und auf der Seite „Sensoren“.
 - **Laufwerke ausschließen:** Seite „Sicherheit“, Karte „Laufwerke ausschließen“ (`exclude_disks` in der Konfiguration, Schlüssel ist die Seriennummer, sonst der Gerätename). Ein ausgeschlossenes Laufwerk zählt weder für die Kurve noch für die Platten-Grenze; angezeigt wird seine Temperatur weiter, und die LED- und MQTT-Anzeigen sind nicht betroffen. Gehört nicht zum Profil. Standard: keines. Werden alle Laufwerke ausgeschlossen, gilt die Platten-Temperatur als nicht vorhanden (nur die CPU zählt).
 - **Stillstand:** Meldet der Lüfter bei mindestens 20 % acht Takte lang 0 U/min, gibt der Regler ihn an die Automatik des Chips zurück und versucht es nach 5 Minuten wieder.
-- **Rückgabe:** Der Zustand des Anschlusses vor der Übernahme liegt im Speicher und in `/run/ugreen-nas-control-proxmox.control.json`. Er wird beim Ausschalten, beim Modus „BIOS“, bei einem Fehler und beim Beenden des Dienstes zurückgeschrieben und gegengelesen. Bleibt etwas liegen (Absturz), räumt der Dienst beim nächsten Start und `ExecStopPost` der Unit auf; von Hand: `ugreen-nas-proxmox -fan-restore`.
+- **Rückgabe:** Der Zustand des Anschlusses vor der Übernahme liegt im Speicher und in `/run/ugreen-nas-control-proxmox.control-h<Anschluss>.json`. Er wird beim Ausschalten, beim Modus „BIOS“, bei einem Fehler und beim Beenden des Dienstes zurückgeschrieben und gegengelesen. Bleibt etwas liegen (Absturz), räumt der Dienst beim nächsten Start und `ExecStopPost` der Unit auf; von Hand: `ugreen-nas-proxmox -fan-restore`.
 
 ## Totband und Ruhezeit
 
@@ -29,7 +29,26 @@ Die Profile anderer Lüfter-Programme von Unraid (Dynamix Auto Fan, FanCtrlPlus)
 ## Einschalten
 
 Standardmäßig **aus**. Auf der Seite im Bereich „Lüfter“ den Haken „Lüftersteuerung dieses Dienstes einschalten“ setzen und bestätigen.
-Das Feld erscheint nur, wenn der Dienst mit `-monitor` läuft und das Modell bestätigt ist (bisher nur **DXP2800**, Anschluss 3, belegt durch den Lüfter-Einzeltest).
+Das Feld erscheint nur, wenn der Dienst mit `-monitor` läuft und die Verdrahtung der Lüfter bekannt ist.
+
+## Verdrahtung
+
+| Modell | Verdrahtung |
+|---|---|
+| DXP2800 | Anschluss 3 Gehäuse, belegt durch den Lüfter-Einzeltest mit diesem Dienst |
+| DXP6800 Pro | 2 CPU, 3 und 4 Gehäuse, fest aus dem Unraid-Plugin (dort bestätigt), mit diesem Dienst nicht gesehen |
+| DXP4800, DXP4800 Plus / Pro, DXP6800 / Plus, DXP8800 / Pro / Plus, DXP480T Plus | unbekannt, bis du sie auf deinem Gerät bestätigst |
+
+Die anderen Modelle (DXP4800 GT, DXP2800 GT, iDX, DX, DXP2800S, die Ultra-Modelle) werden nicht geregelt.
+
+So bestätigst du die Verdrahtung: prüfe jeden Anschluss einzeln ([fan-test.md](fan-test.md)) und merke, welcher Lüfter schneller wird, dann
+
+```bash
+ugreen-nas-proxmox -fan-map 2=cpu,3=case,4=case -yes-write
+systemctl restart ugreen-nas-control-proxmox
+```
+
+Nur die Anschlüsse 2 bis 4, höchstens ein CPU-Lüfter; ein Anschluss mit 0 U/min wird abgelehnt. `-fan-map none` löscht die Angabe. Sie steht als `fan_map` in der Konfiguration; die Seite kann sie nicht ändern. Die Regelung bleibt danach aus, bis du sie einschaltest.
 
 Modus „BIOS“ lässt die Lüfter bei der Automatik des Chips, auch bei gesetztem Haken.
 
