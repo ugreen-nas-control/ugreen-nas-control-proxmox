@@ -39,4 +39,4 @@ The plugin has no front for a box without bays, so `web/case-extra.js` draws the
 
 ## Not done
 
-The Unraid plugin's other pages (history, safety limits, MQTT, front panel, languages) and its i18n; this page is German only.
+The Unraid plugin's other pages (history, safety limits, MQTT, front panel) and its i18n files; this page has its own translations, see [languages.md](languages.md).
