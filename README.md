@@ -35,7 +35,7 @@ UGREEN builds its boxes with their own fan controllers and LED chips. Proxmox do
 - **Updates from the page.** The About page shows the version and switches between the stable releases and the test channel `next` and back, with a progress display. [Updates →](docs/updates.md)
 - **Feedback.** A page that says what works on your device and opens a pre-filled GitHub issue.
 
-Not ported yet: feeding the hardware watchdog, curves per fan header, the MQTT commands, the `ugreen-nas-ctl` command line and the languages other than German. The list and the plan are in [docs/porting-plan.md](docs/porting-plan.md).
+Not ported yet: feeding the hardware watchdog, curves per fan header, the MQTT commands, the `ugreen-nas-ctl` command line and the languages Spanish, French, Italian, Dutch and Chinese (the page is in German and English, see [docs/languages.md](docs/languages.md)). The list and the plan are in [docs/porting-plan.md](docs/porting-plan.md).
 
 ## Your model. Your status.
 

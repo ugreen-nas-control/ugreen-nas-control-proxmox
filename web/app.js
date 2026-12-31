@@ -1,6 +1,8 @@
 'use strict';
 // The page. Markup and styles come from the Unraid plugin (vendor/): cards, switches, buttons, pills and the drawings of the case.
 const U = window.UncUI;
+const DEC = window.UncLang.lang === 'de' ? ',' : '.';
+const LOCALE = window.UncLang.lang === 'de' ? 'de-DE' : 'en-GB';
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const ico = (name) => `<span class="unc-ico">${U.icon(name)}</span>`;
@@ -42,7 +44,7 @@ const tConv = (c, u) => (u === 'f' ? c * 9 / 5 + 32 : c);
 const tSign = () => (tUnit === 'f' ? '°F' : '°C');
 function tDeg(c, dec) {
   if (c == null) return '–';
-  const one = (u) => { const v = tConv(c, u); return (dec ? (Math.round(v * 10) / 10).toString().replace('.', ',') : Math.round(v)) + ' ' + (u === 'f' ? '°F' : '°C'); };
+  const one = (u) => { const v = tConv(c, u); return (dec ? (Math.round(v * 10) / 10).toString().replace('.', DEC) : Math.round(v)) + ' ' + (u === 'f' ? '°F' : '°C'); };
   return tBoth ? `${one(tUnit)} (${one(tUnit === 'f' ? 'c' : 'f')})` : one(tUnit);
 }
 const range = (id, min, max, value, unit) => U.rangeField({ id, min, max, value, unit });
@@ -276,6 +278,11 @@ function buildViews() {
          <div class="ctl-row">${U.btn({ label: 'Verbindung testen', ico: 'check', attrs: 'id="mq-test"' })}${U.btn({ label: 'Speichern', ico: 'check', tone: 'primary', attrs: 'id="mq-save"' })}<span id="msg-mq" role="status"></span></div></article>
        <article class="unc-card">${U.cardHead('Oberfläche', { ico: 'gear' })}
          <div class="unc-form">
+           <label for="set-lang">Sprache</label>
+           <select id="set-lang"><option value="auto">Wie der Browser</option>${Object.entries(window.UncLang.langs).map(([k, v]) => `<option value="${k}" data-no-i18n>${v}</option>`).join('')}</select>
+         </div>
+         <p class="unc-note">„Wie der Browser“ nimmt die Sprache deines Browsers, sonst Englisch. Die Wahl gilt in diesem Browser. Benachrichtigungen an Proxmox bleiben deutsch.</p>
+         <div class="unc-form">
            <label for="set-theme">Farbschema</label>
            <select id="set-theme"><option value="auto">Wie System</option><option value="dark">Dunkel</option><option value="light">Hell</option></select>
          </div>
@@ -406,7 +413,7 @@ function updateOverview(s) {
       : '<p class="unc-empty">Die Speichermodule sind nicht lesbar (der Dienst braucht Root-Rechte und SMBIOS).</p>');
   const net = hwm.net || [];
   const nicTemp = (t) => `<b class="unc-t ${t >= 85 ? 'hot' : t >= 70 ? 'warm' : 'ok'}">${tDeg(t)}</b>`;
-  $('netinfo').innerHTML = net.length ? net.map((n) => `<div class="kv"><span>${esc(n.name)}</span><b>${n.link ? (n.speed_mbit >= 1000 ? String(n.speed_mbit / 1000).replace('.', ',') + ' Gbit/s' : n.speed_mbit + ' Mbit/s') : 'kein Link'}${n.temp_c != null && n.link ? ' &nbsp;' + nicTemp(n.temp_c) : ''}</b></div>`).join('') : '<p class="unc-empty">Kein Netzwerkanschluss erkannt.</p>';
+  $('netinfo').innerHTML = net.length ? net.map((n) => `<div class="kv"><span>${esc(n.name)}</span><b>${n.link ? (n.speed_mbit >= 1000 ? String(n.speed_mbit / 1000).replace('.', DEC) + ' Gbit/s' : n.speed_mbit + ' Mbit/s') : 'kein Link'}${n.temp_c != null && n.link ? ' &nbsp;' + nicTemp(n.temp_c) : ''}</b></div>`).join('') : '<p class="unc-empty">Kein Netzwerkanschluss erkannt.</p>';
 }
 
 const REASONS = {
@@ -489,7 +496,7 @@ function updateSensors(s) {
     b.standby ? '<b class="unc-t na">Standby</b>' : tempB(b.temp, 'disk'))).join('') || '<p class="unc-empty">Keine SATA-Laufwerke erkannt.</p>';
   $('sn-disk-note').textContent = 'Die Temperaturen kommen von smartctl; Platten im Standby werden nicht geweckt.';
   const net = hw.net || [];
-  $('sn-net').innerHTML = net.map((n) => snRow(U.icon('net'), 'LAN', esc(n.name) + (n.link ? ' · ' + (n.speed_mbit >= 1000 ? String(n.speed_mbit / 1000).replace('.', ',') + ' Gbit/s' : n.speed_mbit + ' Mbit/s') : ' · kein Link'),
+  $('sn-net').innerHTML = net.map((n) => snRow(U.icon('net'), 'LAN', esc(n.name) + (n.link ? ' · ' + (n.speed_mbit >= 1000 ? String(n.speed_mbit / 1000).replace('.', DEC) + ' Gbit/s' : n.speed_mbit + ' Mbit/s') : ' · kein Link'),
     (n.temps || []).map((r) => snRead(r.label, r.c, 'other')).join(''))).join('') || '<p class="unc-empty">Kein Netzwerkanschluss erkannt.</p>';
   const mods = hw.memory || [];
   $('sn-ram').innerHTML = mods.map((m, i) => snRow(U.icon('ram'), 'RAM-Slot ' + (i + 1), m.size_mb ? esc([m.manufacturer, m.part_number].filter(Boolean).join(' · ')) : 'leer',
@@ -718,7 +725,7 @@ const speedCfg = () => { const l = cfg.led; l.speed = l.speed || { enabled: fals
 const speedColor = (step) => { const c = speedCfg().colors[step]; return hexOk(c || '') ? c.toLowerCase() : SPEED_DEFAULT[step]; };
 const linkSpeed = () => ((status && status.hardware && status.hardware.net) || []).reduce((m, n) => (n.link && n.speed_mbit > m ? n.speed_mbit : m), 0);
 const speedStep = (mbit) => SPEEDS.reduce((st, [v]) => (mbit >= v ? v : st), SPEEDS[0][0]);
-const speedName = (mbit) => (mbit >= 1000 ? String(mbit / 1000).replace('.', ',') + ' Gbit/s' : mbit + ' Mbit/s');
+const speedName = (mbit) => (mbit >= 1000 ? String(mbit / 1000).replace('.', DEC) + ' Gbit/s' : mbit + ' Mbit/s');
 
 function speedFields() {
   const shown = SPEED_SHOWN[status.model] || SPEEDS.map(([v]) => v);
@@ -919,8 +926,8 @@ const HIST_TYPE = { hdd: 'HDD', ssd: 'SSD', nvme: 'NVMe' };
 const histType = (d) => HIST_TYPE[String(d || '').split(':')[0]] || '';
 const histText = (d) => histType(d) ? 'Heißeste Platte: ' + histType(d) + (histArg(d) ? ' (' + histArg(d) + ')' : '') : ({ cpu: 'CPU', disk: 'Platten', emergency: 'Notfall: Grenze erreicht oder CPU-Temperatur nicht lesbar', off: 'BIOS (Dienst regelt nicht)' })[histKind(d)] || '–';
 const histShort = (d) => histType(d) || ({ cpu: 'CPU', disk: 'Platte', emergency: 'Notfall', off: 'BIOS' })[histKind(d)] || '';
-const hh = (t, sec) => new Date(t * 1000).toLocaleTimeString('de-DE', sec ? { hour: '2-digit', minute: '2-digit', second: '2-digit' } : { hour: '2-digit', minute: '2-digit' });
-const hday = (t, sec) => new Date(t * 1000).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' }) + ' ' + hh(t, sec);
+const hh = (t, sec) => new Date(t * 1000).toLocaleTimeString(LOCALE, sec ? { hour: '2-digit', minute: '2-digit', second: '2-digit' } : { hour: '2-digit', minute: '2-digit' });
+const hday = (t, sec) => new Date(t * 1000).toLocaleDateString(LOCALE, { day: '2-digit', month: '2-digit' }) + ' ' + hh(t, sec);
 const hdeg = (v) => tDeg(v, 1);
 const hnum = (n) => Math.round(n * 10) / 10;
 // the temperature of the input that drives the fan: the hottest disk or the CPU
@@ -1124,7 +1131,7 @@ const CH_PILL = { stable: ['ok', 'Stable'], next: ['violet', 'Testkanal (next)']
 
 const UPD_STEPS = [['downloading', 'Herunterladen'], ['verifying', 'Prüfen'], ['installing', 'Installieren'], ['restarting', 'Neustart']];
 const updRun = () => { try { return JSON.parse(sessionStorage.getItem('ugreen-upd') || 'null'); } catch (e) { return null; } };
-const mb = (n) => (n / 1048576).toFixed(1).replace('.', ',') + ' MB';
+const mb = (n) => (n / 1048576).toFixed(1).replace('.', DEC) + ' MB';
 
 async function loadUpdate() {
   let st;
@@ -1176,7 +1183,7 @@ function renderUpdate(st) {
   if (ch !== 'next' && can(st.next)) acts += btn('Zu next wechseln', 'data-upd="switch" data-ch="next"', false);
   box.innerHTML = `<div class="kv"><span>Installierte Version</span><b>${esc(st.version)} ${U.pill({ tone: CH_PILL[ch][0], text: CH_PILL[ch][1] })}${st.update_available ? ' ' + U.pill({ tone: 'warn', text: 'Update verfügbar' }) : ''}</b></div>` +
     rel(st.stable, 'Neueste stabile Version') + rel(st.next, 'Neuester Testkanal-Build') +
-    (st.checked_at ? `<p class="unc-muted upd-small">Zuletzt geprüft: ${new Date(st.checked_at * 1000).toLocaleString('de-DE', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })}</p>` : '') +
+    (st.checked_at ? `<p class="unc-muted upd-small">Zuletzt geprüft: ${new Date(st.checked_at * 1000).toLocaleString(LOCALE, { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })}</p>` : '') +
     (st.error ? `<p class="unc-note is-warn">GitHub ist nicht erreichbar oder liefert nichts: ${esc(st.error)}</p>` : '') +
     (st.failed ? `<p class="unc-note is-warn">Die Aktualisierung ist fehlgeschlagen: ${esc(st.failed)}</p>` : '') +
     (st.last_result && st.last_result !== 'ok' ? `<p class="unc-note is-warn">Die letzte Installation meldete: ${esc(st.last_result)}</p>` : '') +
@@ -1235,6 +1242,7 @@ function bindEvents() {
     applyTheme();
   };
   lightMq.addEventListener('change', applyTheme);
+  $('set-lang').value = window.UncLang.saved; $('set-lang').onchange = () => window.UncLang.set($('set-lang').value);
   $('set-theme').value = themePref; $('set-unit').value = tUnit; $('set-both').checked = tBoth;
   $('set-theme').onchange = (e) => { themePref = e.target.value; try { localStorage.setItem('ugreen-theme', themePref); } catch (err) { /* private mode */ } applyTheme(); };
   // a new unit is drawn everywhere by loading the page again (on the same view); the tile reads it itself
