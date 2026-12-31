@@ -1,8 +1,8 @@
 'use strict';
 // The page. Markup and styles come from the Unraid plugin (vendor/): cards, switches, buttons, pills and the drawings of the case.
 const U = window.UncUI;
-const DEC = window.UncLang.lang === 'de' ? ',' : '.';
-const LOCALE = window.UncLang.lang === 'de' ? 'de-DE' : 'en-GB';
+const DEC = ['en', 'zh'].includes(window.UncLang.lang) ? '.' : ',';
+const LOCALE = { de: 'de-DE', en: 'en-GB', es: 'es-ES', fr: 'fr-FR', it: 'it-IT', nl: 'nl-NL', zh: 'zh-CN' }[window.UncLang.lang];
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const ico = (name) => `<span class="unc-ico">${U.icon(name)}</span>`;

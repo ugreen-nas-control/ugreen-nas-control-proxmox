@@ -9,7 +9,7 @@ import (
 )
 
 func TestEmbeddedFiles(t *testing.T) {
-	for _, f := range []string{"index.html", "app.js", "case-extra.js", "style.css", "logo.svg", "widget.html", "widget.js", "i18n/i18n.js", "i18n/en.js", "vendor/plugin.css", "vendor/plugin-ui.js"} {
+	for _, f := range []string{"index.html", "app.js", "case-extra.js", "style.css", "logo.svg", "widget.html", "widget.js", "i18n/i18n.js", "i18n/en.js", "i18n/es.js", "i18n/fr.js", "i18n/it.js", "i18n/nl.js", "i18n/zh.js", "vendor/plugin.css", "vendor/plugin-ui.js"} {
 		if b, err := Files.ReadFile(f); err != nil || len(b) < 100 {
 			t.Errorf("%s must be embedded: %v", f, err)
 		}
@@ -56,7 +56,13 @@ func TestDictionaries(t *testing.T) {
 		if lang == "de" { // the language of the source
 			continue
 		}
-		for de, to := range dictionary(t, lang) {
+		d := dictionary(t, lang)
+		for de := range dictionary(t, "en") { // English holds every text; the others must too
+			if _, ok := d[de]; !ok {
+				t.Errorf("%s: no translation for %q", lang, de)
+			}
+		}
+		for de, to := range d {
 			if to == "" || slots(de) != slots(to) {
 				t.Errorf("%s: %q => %q must keep the placeholders", lang, de, to)
 			}
