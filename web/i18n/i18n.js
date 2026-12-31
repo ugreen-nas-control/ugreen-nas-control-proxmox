@@ -2,7 +2,7 @@
 // they appear on the page (web/i18n/<lang>.js), so that the code keeps one language. Texts that code puts together match
 // by pattern: {0}, {1} in a dictionary entry stand for whatever is there, and that part is translated too.
 (function () {
-  const LANGS = { de: 'Deutsch', en: 'English' };
+  const LANGS = { de: 'Deutsch', en: 'English', es: 'Español', fr: 'Français', it: 'Italiano', nl: 'Nederlands', zh: '中文' };
   let saved = 'auto';
   try { saved = localStorage.getItem('ugreen-lang') || 'auto'; } catch (e) { /* private mode */ }
   const browser = String(navigator.language || 'de').slice(0, 2).toLowerCase();

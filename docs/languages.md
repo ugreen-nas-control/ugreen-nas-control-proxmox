@@ -1,6 +1,6 @@
 # Languages of the page
 
-German is the language of the source. The other languages translate the German texts as they appear on the page, so the code stays in one language. Today: German and English.
+German is the language of the source. The other languages translate the German texts as they appear on the page, so the code stays in one language. Today, the seven of the Unraid plugin: German, English, Spanish, French, Italian, Dutch and Chinese.
 
 ## Which language is shown
 
@@ -20,7 +20,7 @@ The choice under Settings → Interface, kept in the browser. "Like the browser"
 
 ## Adding
 
-- **A text:** write it in German in the page and add it to every `web/i18n/<lang>.js`. A text without an entry shows in German.
+- **A text:** write it in German in the page and add it to every `web/i18n/<lang>.js`. A text without an entry shows in German. `go test ./web/` fails if a text of `en.js` is missing in another language.
 - **A language:** add `web/i18n/<lang>.js`, list it in `LANGS` in `i18n.js`, and load it in `index.html` and `widget.html` before `i18n.js`. `go test ./web/` checks placeholders and script tags.
 - **To check:** `make demo` and a browser set to that language.
 
