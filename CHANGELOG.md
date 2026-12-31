@@ -1,3 +1,19 @@
+## 1.5.0 - 2026-12-31
+
+### Features
+- DXP2800 GT: the fans, temperatures and LED states of its CS201x controller are read and shown on the Sensors page and in `-diag`; nothing is written and fan and LED control are not available on this model yet. Reported by [orestecorso-del](https://github.com/orestecorso-del).
+- The web page and the dashboard tile are now also available in English: it follows the language of the browser, or the choice under Settings. German stays as it was; messages to Proxmox stay German.
+- The web page and the dashboard tile are now also available in Spanish, French, Italian, Dutch and Chinese: all seven languages of the Unraid plugin.
+
+### Models
+- Fans: fan control for the IT8613E models of the Unraid plugin (CPU and case fans, each with its own controller): the DXP6800 Pro with its known wiring, and the DXP4800, DXP4800 Plus/Pro, DXP6800/Plus, DXP8800 and DXP480T Plus after you check each header with `-fan-test` and confirm it with `-fan-map`; off by default, untested with Proxmox on these models.
+- LEDs: the front LEDs can now be switched on for every DX and DXP model that has the same controller as the DXP2800 (DXP2800S, DXP4800 family, DXP6800 family, DXP8800 family, DX4600, DX4700), with all bays; still off by default. The Unraid plugin has them on most of these; with Proxmox they are untested.
+
+### Fixes
+- Case and bay status: on the DXP6800 models the drives are assigned to the right bays (the Unraid plugin's table), and on the DXP6800 Plus an add-in card no longer shifts them; untested on these devices.
+- Fans: if the chip puts the controlled fan back into its automatic mode, the service now takes it over again at the next tick, logs it and counts it on the Sensors page, as the Unraid plugin does since 6.1.0.
+- Case: the drawings and model data follow the Unraid plugin 6.1.0: the rear of the iDX6011 Pro shows one USB 3.2 and two USB 2.0 ports.
+
 ## 1.4.0 - 2026-12-19
 
 ### Features
