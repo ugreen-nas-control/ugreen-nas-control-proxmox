@@ -2,7 +2,10 @@ package sensors
 
 import (
 	"errors"
+	"fmt"
+	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 )
@@ -88,6 +91,91 @@ func TestProbeLED(t *testing.T) {
 	}
 	if p := (Reader{Sys: filepath.Join(t.TempDir(), "none")}).ProbeLED(); p.Error == "" {
 		t.Error("missing adapter must be an error")
+	}
+}
+
+// The buses as measured on a DXP2800 SUB2: I801, four DesignWare, nine i915, and the ACPI device of the LED MCU.
+func TestProbeLEDBuses(t *testing.T) {
+	const i801, dw = "SMBus I801 adapter at 0000:00:1f.4", "Synopsys DesignWare I2C adapter"
+	type answers map[string]uint16 // a bus that is not listed fails the read
+	for _, c := range []struct {
+		name    string
+		noI801  bool
+		acpi    string // bus of the ACPI device, "" without one
+		answers answers
+		bus     string
+		asked   []string
+		match   bool
+		chipID  string
+		err     string
+	}{
+		{name: "SUB2", acpi: "i2c-2", answers: answers{"i2c-2": 0xc5b2},
+			bus: "i2c-2", asked: []string{"i2c-0", "i2c-2"}, match: true, chipID: "0xc5b2"},
+		{name: "I801 matches", acpi: "i2c-2", answers: answers{"i2c-0": 0xc5b2, "i2c-2": 0xc5b2},
+			bus: "i2c-0", asked: []string{"i2c-0"}, match: true, chipID: "0xc5b2"},
+		{name: "no ACPI device, read fails", answers: answers{"i2c-2": 0xc5b2},
+			bus: "i2c-0", asked: []string{"i2c-0"}, err: "read 0x5a: no such device or address"},
+		{name: "no ACPI device, other chip id", answers: answers{"i2c-0": 0, "i2c-2": 0xc5b2},
+			bus: "i2c-0", asked: []string{"i2c-0"}, chipID: "0x0000"},
+		{name: "neither matches", acpi: "i2c-2", answers: answers{"i2c-2": 0},
+			bus: "i2c-2", asked: []string{"i2c-0", "i2c-2"}, chipID: "0x0000",
+			err: "i2c-0: read 0x5a: no such device or address; i2c-2: chip id 0x0000"},
+		{name: "last read fails", acpi: "i2c-2", answers: answers{"i2c-0": 0},
+			bus: "i2c-2", asked: []string{"i2c-0", "i2c-2"},
+			err: "i2c-0: chip id 0x0000; i2c-2: read 0x5a: no such device or address"},
+		{name: "ACPI device only", noI801: true, acpi: "i2c-2", answers: answers{"i2c-2": 0xc5b2},
+			bus: "i2c-2", asked: []string{"i2c-2"}, match: true, chipID: "0xc5b2"},
+		{name: "ACPI device on the I801", acpi: "i2c-0", answers: answers{},
+			bus: "i2c-0", asked: []string{"i2c-0"}, err: "read 0x5a: no such device or address"},
+		{name: "two digit bus", acpi: "i2c-12", answers: answers{"i2c-12": 0xc5b2},
+			bus: "i2c-12", asked: []string{"i2c-0", "i2c-12"}, match: true, chipID: "0xc5b2"},
+		{name: "ACPI device not below a bus", acpi: "PNP0C50:00", answers: answers{},
+			bus: "i2c-0", asked: []string{"i2c-0"}, err: "read 0x5a: no such device or address"},
+		{name: "no bus", noI801: true, err: "no SMBus I801 adapter found"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			sys := filepath.Join(t.TempDir(), "sys")
+			for i := 0; i <= 13; i++ {
+				name := dw
+				if i == 0 && !c.noI801 {
+					name = i801
+				} else if i == 0 || i > 4 {
+					name = "i915 gmbus dpa"
+				}
+				write(t, sys, fmt.Sprintf("class/i2c-dev/i2c-%d/name", i), name+"\n")
+			}
+			if c.acpi != "" {
+				dev := filepath.Join(sys, "devices/pci0000:00/0000:00:15.1", c.acpi, "i2c-HT32F522:00")
+				link := filepath.Join(sys, "bus/i2c/devices/i2c-HT32F522:00")
+				os.MkdirAll(dev, 0o755)
+				os.MkdirAll(filepath.Dir(link), 0o755)
+				if err := os.Symlink(dev, link); err != nil {
+					t.Fatal(err)
+				}
+			}
+			var asked []string
+			r := Reader{Sys: sys, Dev: "/dev", ReadWord: func(dev string, a, cmd uint8) (uint16, error) {
+				if a != 0x3a || cmd != 0x5a {
+					t.Errorf("read 0x%02x/0x%02x: only the identity may be read", a, cmd)
+				}
+				bus := filepath.Base(dev)
+				if dev != "/dev/"+bus {
+					t.Errorf("device %s", dev)
+				}
+				asked = append(asked, bus)
+				if v, ok := c.answers[bus]; ok {
+					return v, nil
+				}
+				return 0, errors.New("read 0x5a: no such device or address")
+			}}
+			want := LEDProbe{Bus: c.bus, Addr: "0x3a", ChipID: c.chipID, Match: c.match, Error: c.err}
+			if p := r.ProbeLED(); p != want {
+				t.Errorf("probe %+v, want %+v", p, want)
+			}
+			if !slices.Equal(asked, c.asked) {
+				t.Errorf("asked %v, want %v", asked, c.asked)
+			}
+		})
 	}
 }
 

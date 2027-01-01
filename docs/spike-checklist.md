@@ -38,7 +38,8 @@ Ziel: klären, was ohne Zusatzmodule geht. Alles nur lesend, der Reihe nach, jew
    ugreen-nas-proxmox -probe-once
    ugreen-nas-proxmox -probe-once -probe-superio
    ```
-   Die erste Zeile liest die Kennung des LED-Controllers bei `0x3a` am SMBus I801 (erwartet `0xc5b2`). Die zweite liest zusätzlich die
+   Die erste Zeile liest die Kennung des LED-Controllers bei `0x3a` am SMBus I801 und, wenn dort keine passt und es das ACPI-Gerät
+   `HT32F522` gibt (DXP2800 SUB2), an dessen Bus (erwartet `0xc5b2`). Die zweite liest zusätzlich die
    Kennung des Super-I/O-Chips über `/dev/port` (IT8613E: `0x8613`). Dafür schreibt der Dienst den üblichen Schlüssel und den Index
    an Port `0x2e`, liest die zwei ID-Register und verlässt den Konfigurationsmodus wieder; es wird keine Einstellung verändert.
    Nur mit `-probe-superio`, nie automatisch.

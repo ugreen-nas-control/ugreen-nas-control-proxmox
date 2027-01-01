@@ -64,17 +64,6 @@ func (r Reader) NetLink() *bool {
 	return &up
 }
 
-// I801Bus is the device path of the SMBus I801 adapter, for example /dev/i2c-0, or "" when there is none.
-func (r Reader) I801Bus() string {
-	dirs, _ := filepath.Glob(filepath.Join(r.Sys, "class/i2c-dev/i2c-*"))
-	for _, d := range dirs {
-		if strings.Contains(read(filepath.Join(d, "name")), "SMBus I801") {
-			return filepath.Join(r.Dev, filepath.Base(d))
-		}
-	}
-	return ""
-}
-
 // SystemVersion is the DMI system version, used to choose the LED frame order.
 func (r Reader) SystemVersion() string {
 	return read(filepath.Join(r.Sys, "class/dmi/id/product_version"))
