@@ -1,6 +1,6 @@
 # LEDs
 
-Der Dienst schreibt die Front-LEDs der Modelle unten über den LED-Controller (I2C-Adresse `0x3a` am SMBus I801). Frame, Befehle und
+Der Dienst schreibt die Front-LEDs der Modelle unten über den LED-Controller (I2C-Adresse `0x3a` am SMBus I801, bei DXP2800-SUB2-Boards am Intel-DesignWare-Bus, den das ACPI-Gerät `HT32F522` nennt). Frame, Befehle und
 Bestätigung folgen dem LED-Tool des Unraid-Plugins (MIT) und miskcoo/ugreen_leds_controller:
 
 - ein Registerblock pro LED, Prüfsumme big-endian, der Controller bestätigt mit einer 1 in Register `0x80`; bis zu fünf Versuche je Frame;
@@ -17,7 +17,7 @@ Bestätigung folgen dem LED-Tool des Unraid-Plugins (MIT) und miskcoo/ugreen_led
 | DXP6800, DXP6800 Plus / Pro, DXP6800S, DXP6800 Ultra | 6 |
 | DXP8800, DXP8800 Pro / Plus, DXP8800 Ultra | 8 |
 
-Die Modelle, Schächte und Frames stammen aus dem Unraid-Plugin 6.1.0, wo die LEDs auf den meisten dieser Geräte von Nutzern bestätigt sind ([Hardwareliste](https://github.com/ugreen-nas-control/ugreen-nas-control/blob/main/docs/hardware.md)); **mit diesem Dienst ist nur der DXP2800 auf einem Gerät gesehen**. Noch nicht dabei: DXP4800 GT (anderer Bus), DXP2800 GT (CS201x, [cs201x.md](cs201x.md)), DXP480T Plus (anderer Chip), iDX (andere Frames), DXP2800 SUB2 (Intel-LPSS-Bus: der Controller antwortet am I801 nicht, der Dienst schreibt dort nichts).
+Die Modelle, Schächte und Frames stammen aus dem Unraid-Plugin 6.1.0, wo die LEDs auf den meisten dieser Geräte von Nutzern bestätigt sind ([Hardwareliste](https://github.com/ugreen-nas-control/ugreen-nas-control/blob/main/docs/hardware.md)); **mit diesem Dienst ist nur der DXP2800 auf einem Gerät gesehen, auch mit SUB2-Board**. Noch nicht dabei: DXP4800 GT (anderer Bus), DXP2800 GT (CS201x, [cs201x.md](cs201x.md)), DXP480T Plus (anderer Chip), iDX (andere Frames).
 
 ## Einschalten
 

@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
+	"slices"
 	"strings"
 	"time"
 )
@@ -46,31 +48,62 @@ const (
 	ledIDWant = 0xc5b2
 )
 
-// ProbeLED finds the SMBus I801 adapter by name and reads the chip identity. Read only.
-func (r Reader) ProbeLED() LEDProbe {
-	p := LEDProbe{Addr: fmt.Sprintf("0x%02x", ledAddr)}
+var i2cBusRe = regexp.MustCompile(`^i2c-\d+$`)
+
+// ledBuses lists the buses the LED controller can be on, the SMBus I801 first. DXP2800 SUB2 boards have it on another bus,
+// the one above the ACPI device of the LED MCU; its number can change between boots.
+func (r Reader) ledBuses() []string {
+	var buses []string
 	dirs, _ := filepath.Glob(filepath.Join(r.Sys, "class/i2c-dev/i2c-*"))
 	for _, d := range dirs {
 		if strings.Contains(read(filepath.Join(d, "name")), "SMBus I801") {
-			p.Bus = filepath.Base(d)
+			buses = append(buses, filepath.Base(d))
 			break
 		}
 	}
-	if p.Bus == "" {
+	devs, _ := filepath.Glob(filepath.Join(r.Sys, "bus/i2c/devices/i2c-HT32F522:*"))
+	for _, d := range devs {
+		real, err := filepath.EvalSymlinks(d)
+		if err != nil {
+			continue
+		}
+		if bus := filepath.Base(filepath.Dir(real)); i2cBusRe.MatchString(bus) && !slices.Contains(buses, bus) {
+			buses = append(buses, bus)
+		}
+	}
+	return buses
+}
+
+// ProbeLED reads the chip identity on the buses of ledBuses until one matches. Read only.
+func (r Reader) ProbeLED() LEDProbe {
+	p := LEDProbe{Addr: fmt.Sprintf("0x%02x", ledAddr)}
+	buses := r.ledBuses()
+	if len(buses) == 0 {
 		p.Error = "no SMBus I801 adapter found"
 		return p
 	}
 	if r.ReadWord == nil {
-		p.Error = "SMBus access not available"
+		p.Bus, p.Error = buses[0], "SMBus access not available"
 		return p
 	}
-	v, err := r.ReadWord(filepath.Join(r.Dev, p.Bus), ledAddr, ledIDReg)
-	if err != nil {
-		p.Error = err.Error()
-		return p
+	var failed []string
+	for _, bus := range buses {
+		p.Bus, p.ChipID, p.Error = bus, "", ""
+		v, err := r.ReadWord(filepath.Join(r.Dev, bus), ledAddr, ledIDReg)
+		if err != nil {
+			p.Error = err.Error()
+			failed = append(failed, bus+": "+p.Error)
+			continue
+		}
+		p.ChipID = fmt.Sprintf("0x%04x", v)
+		if p.Match = v == ledIDWant; p.Match {
+			return p
+		}
+		failed = append(failed, bus+": chip id "+p.ChipID)
 	}
-	p.ChipID = fmt.Sprintf("0x%04x", v)
-	p.Match = v == ledIDWant
+	if len(buses) > 1 {
+		p.Error = strings.Join(failed, "; ")
+	}
 	return p
 }
 

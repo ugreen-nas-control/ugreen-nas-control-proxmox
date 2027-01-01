@@ -48,13 +48,3 @@ func TestNetLink(t *testing.T) {
 		t.Error("no ports: nil")
 	}
 }
-
-func TestI801Bus(t *testing.T) {
-	root := t.TempDir()
-	write(t, root, "sys/class/i2c-dev/i2c-3/name", "Synopsys DesignWare I2C adapter\n")
-	write(t, root, "sys/class/i2c-dev/i2c-0/name", "SMBus I801 adapter at 0000:00:1f.4\n")
-	r := Reader{Sys: filepath.Join(root, "sys"), Dev: "/dev"}
-	if r.I801Bus() != "/dev/i2c-0" {
-		t.Errorf("bus %q", r.I801Bus())
-	}
-}

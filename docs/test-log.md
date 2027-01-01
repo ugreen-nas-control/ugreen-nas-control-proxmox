@@ -125,3 +125,20 @@ Gleiches Gerät, BIOS `EM_DXP2800_V1.0.26`, Kernel `7.0.14` (pve).
 
 Nicht getestet: LED-Zustände mit einem ZFS-Pool oder einem Backup-Auftrag, Lüfter-Totband und Ruhezeit, Einschalten nach Stromausfall setzen, die Reset-Taste, Lüfterregelung mit dem NVMe-Abzug und ausgeschlossenen Laufwerken, PVE-Aufträge (`vzdump`).
 
+## DXP2800 SUB2 mit Proxmox VE 9.3.1 (1.5.0 und ein Build mit der Suche über das ACPI-Gerät)
+
+BIOS und DMI `product_version` `EM_DXP2800_SUB2_V1.0.27`, Kernel `7.0.14-37-pve`.
+
+| Punkt | Ergebnis |
+|---|---|
+| I2C-Adapter | `i2c-0` ist `SMBus I801` (`0000:00:1f.4`); `i2c-1` bis `-4` DesignWare, `i2c-5` bis `-13` i915 |
+| Wort `0x5a` an `0x3a`, I801 | `i2c-0`: `no such device or address` |
+| Wort `0x5a` an `0x3a`, DesignWare | `i2c-2`: `0xc5b2`; `i2c-1`, `-3`, `-4`: `Read failed` |
+| ACPI-Gerät der LED-MCU | `/sys/bus/i2c/devices/i2c-HT32F522:00` zeigt auf `0000:00:15.1/i2c_designware.1/i2c-2`; kein Treiber gebunden |
+| `-probe-once`, 1.5.0 | `i2c-0`, kein Treffer |
+| `-probe-once`, neuer Build | `i2c-2`, `0xc5b2`, Treffer |
+| LEDs, neuer Build | auf der Seite eingestellt und am Gerät gesehen; „Identifizieren“ lässt jeweils den richtigen Schacht blinken |
+| Neustart des NAS, neuer Build | die LEDs kommen von selbst wieder; der Controller ist weiter auf `i2c-2`, die erste Prüfung trifft |
+| Lüftersteuerung, 1.5.0 und neuer Build | an Header 3 eingeschaltet; die Drehzahl ändert sich mit der Einstellung am Gerät |
+
+Nicht getestet: LEDs im Dauerbetrieb, ein DXP2800S mit SUB2-Board.

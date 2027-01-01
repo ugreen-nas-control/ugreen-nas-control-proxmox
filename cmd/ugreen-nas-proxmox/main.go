@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"os/signal"
+	"path/filepath"
 	"strings"
 	"syscall"
 	"time"
@@ -530,11 +531,10 @@ func systemGoingDown() bool {
 
 // startLEDs runs the LED manager; the second result signals the shutdown on the power LED once the service stops.
 func startLEDs(ctx context.Context, r sensors.Reader, rl real, lm models.LEDModel, store *config.Store) (*led.Manager, func(), error) {
-	dev := r.I801Bus()
-	if dev == "" {
-		return nil, nil, fmt.Errorf("no SMBus I801 adapter")
+	if rl.probe.LED.Bus == "" {
+		return nil, nil, fmt.Errorf("no bus with the LED controller")
 	}
-	bus, err := led.OpenBus(dev, 0x3a)
+	bus, err := led.OpenBus(filepath.Join(r.Dev, rl.probe.LED.Bus), 0x3a)
 	if err != nil {
 		return nil, nil, err
 	}
